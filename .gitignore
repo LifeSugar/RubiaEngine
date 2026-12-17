@@ -68,3 +68,7 @@ Thumbs.db
 
 # Local sensitive session export
 /info
+
+# Standalone ARM64 assembly mini-games
+/tetris_arm64/
+/snake_arm64/
