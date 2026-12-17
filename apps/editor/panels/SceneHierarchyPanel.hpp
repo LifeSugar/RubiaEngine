@@ -2,6 +2,8 @@
 
 #include "EditorFwd.hpp"
 
+#include <array>
+
 namespace rubia::editor
 {
 class EditorSelection;
@@ -16,7 +18,11 @@ public:
         const scene::Scene& scene,
         const asset::AssetManager& assets,
         EditorSelection& selection,
-        bool* open = nullptr, EditorAssetController* controller = nullptr);
+        bool* open = nullptr,
+        EditorAssetController* controller = nullptr);
+
+private:
+    std::array<char, 128> filter_{};
 };
 
 } // namespace rubia::editor

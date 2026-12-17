@@ -1,9 +1,9 @@
-#include "EditorTheme.hpp"
 #include "inspectors/TextureInspector.hpp"
 
+#include "EditorTheme.hpp"
 #include "asset/AssetManager.hpp"
-#include "render/ApplicationGuiRenderBridge.hpp"
 #include "inspectors/InspectorWidgets.hpp"
+#include "render/ApplicationGuiRenderBridge.hpp"
 
 #include <imgui.h>
 
@@ -16,7 +16,6 @@
 
 namespace rubia::editor
 {
-
 namespace
 {
 
@@ -24,74 +23,63 @@ namespace
 {
     switch (format)
     {
-    case asset::TextureFormat::Undefined: return "Undefined";
-    case asset::TextureFormat::R8UNorm: return "R8 UNorm";
-    case asset::TextureFormat::RG8UNorm: return "RG8 UNorm";
-    case asset::TextureFormat::RGBA8UNorm: return "RGBA8 UNorm";
-    case asset::TextureFormat::RGBA16Float: return "RGBA16 Float";
-    case asset::TextureFormat::RGBA32Float: return "RGBA32 Float";
-    case asset::TextureFormat::BC1RGBUNorm: return "BC1 RGB UNorm";
-    case asset::TextureFormat::BC1RGBAUNorm: return "BC1 RGBA UNorm";
-    case asset::TextureFormat::BC2UNorm: return "BC2 UNorm";
-    case asset::TextureFormat::BC3UNorm: return "BC3 RGBA UNorm";
-    case asset::TextureFormat::BC4UNorm: return "BC4 R UNorm";
-    case asset::TextureFormat::BC4SNorm: return "BC4 R SNorm";
-    case asset::TextureFormat::BC5UNorm: return "BC5 RG UNorm";
-    case asset::TextureFormat::BC5SNorm: return "BC5 RG SNorm";
-    case asset::TextureFormat::BC6HUFloat: return "BC6H UFloat";
-    case asset::TextureFormat::BC6HSFloat: return "BC6H SFloat";
-    case asset::TextureFormat::BC7UNorm: return "BC7 RGBA UNorm";
+    case asset::TextureFormat::Undefined:    return "Undefined";
+    case asset::TextureFormat::R8UNorm:      return "R8 UNorm";
+    case asset::TextureFormat::RG8UNorm:     return "RG8 UNorm";
+    case asset::TextureFormat::RGBA8UNorm:   return "RGBA8 UNorm";
+    case asset::TextureFormat::RGBA16Float:  return "RGBA16F";
+    case asset::TextureFormat::RGBA32Float:  return "RGBA32F";
+    case asset::TextureFormat::BC1RGBUNorm:  return "BC1 RGB";
+    case asset::TextureFormat::BC1RGBAUNorm: return "BC1 RGBA";
+    case asset::TextureFormat::BC2UNorm:     return "BC2";
+    case asset::TextureFormat::BC3UNorm:     return "BC3 RGBA";
+    case asset::TextureFormat::BC4UNorm:     return "BC4 R";
+    case asset::TextureFormat::BC4SNorm:     return "BC4 R SNorm";
+    case asset::TextureFormat::BC5UNorm:     return "BC5 RG";
+    case asset::TextureFormat::BC5SNorm:     return "BC5 RG SNorm";
+    case asset::TextureFormat::BC6HUFloat:   return "BC6H UF";
+    case asset::TextureFormat::BC6HSFloat:   return "BC6H SF";
+    case asset::TextureFormat::BC7UNorm:     return "BC7 RGBA";
     }
     return "Unknown";
 }
 
 [[nodiscard]] std::string byteSizeName(std::size_t byteSize)
 {
-    constexpr double kibibyte = 1024.0;
-    constexpr double mebibyte = kibibyte * 1024.0;
+    constexpr double kKiB = 1024.0;
+    constexpr double kMiB = kKiB * 1024.0;
     char text[64]{};
-    if (static_cast<double>(byteSize) >= mebibyte)
+    if (static_cast<double>(byteSize) >= kMiB)
     {
-        std::snprintf(
-            text,
-            sizeof(text),
-            "%.2f MiB",
-            static_cast<double>(byteSize) / mebibyte);
+        std::snprintf(text, sizeof(text), "%.2f MiB", static_cast<double>(byteSize) / kMiB);
     }
-    else if (static_cast<double>(byteSize) >= kibibyte)
+    else if (static_cast<double>(byteSize) >= kKiB)
     {
-        std::snprintf(
-            text,
-            sizeof(text),
-            "%.2f KiB",
-            static_cast<double>(byteSize) / kibibyte);
+        std::snprintf(text, sizeof(text), "%.2f KiB", static_cast<double>(byteSize) / kKiB);
     }
     else
     {
-        std::snprintf(text, sizeof(text), "%zu bytes", byteSize);
+        std::snprintf(text, sizeof(text), "%zu B", byteSize);
     }
     return text;
 }
 
 template <typename Enum, std::size_t Size>
-bool drawEnumCombo(
-    const char* label,
-    const char* id,
-    Enum& value,
-    const std::array<std::pair<Enum, const char*>, Size>& options)
+bool drawEnumCombo(const char* label,
+                   const char* id,
+                   Enum& value,
+                   const std::array<std::pair<Enum, const char*>, Size>& options)
 {
     const auto current = std::find_if(
-        options.begin(),
-        options.end(),
+        options.begin(), options.end(),
         [&](const auto& option) { return option.first == value; });
-    const char* preview = current == options.end()
-        ? "Unknown"
-        : current->second;
+    const char* preview = current == options.end() ? "Unknown" : current->second;
 
     if (!widgets::beginPropertyRow(label, true))
     {
         return false;
     }
+
     bool changed = false;
     if (ImGui::BeginCombo(id, preview))
     {
@@ -125,19 +113,16 @@ bool drawCheckbox(const char* label, const char* id, bool& value)
     return changed;
 }
 
-bool drawUIntSlider(
-    const char* label,
-    const char* id,
-    uint32_t& value,
-    int minimum,
-    int maximum)
+bool drawUIntSlider(const char* label, const char* id, uint32_t& value, int minimum, int maximum)
 {
     int editable = static_cast<int>(value);
     if (!widgets::beginPropertyRow(label, true))
     {
         return false;
     }
+    ImGui::PushFont(editorFontMono(), 0.0f);
     const bool changed = ImGui::SliderInt(id, &editable, minimum, maximum);
+    ImGui::PopFont();
     widgets::endPropertyRow();
     if (changed)
     {
@@ -148,7 +133,7 @@ bool drawUIntSlider(
 
 void drawValidationMessage(const char* message)
 {
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.60f, 0.27f, 0.08f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.92f, 0.56f, 0.30f, 1.0f));
     ImGui::TextWrapped("%s", message);
     ImGui::PopStyleColor();
 }
@@ -191,8 +176,7 @@ TextureInspector::ImportDraft& TextureInspector::draftFor(
     const importer::texture::TextureImportRecord* importRecord)
 {
     const uint64_t key =
-        (static_cast<uint64_t>(target.generation) << 32u) |
-        static_cast<uint64_t>(target.index);
+        (static_cast<uint64_t>(target.generation) << 32u) | static_cast<uint64_t>(target.index);
     ImportDraft& draft = importDrafts_[key];
     if (!draft.initialized)
     {
@@ -206,21 +190,15 @@ TextureInspector::ImportDraft& TextureInspector::draftFor(
             draft.mipFilter = settings.mipFilter;
             draft.mipEdgeMode = settings.mipEdgeMode;
             draft.normalMap = settings.basis.normalMap;
-            std::snprintf(
-                draft.inputSwizzle.data(),
-                draft.inputSwizzle.size(),
-                "%s",
-                settings.basis.inputSwizzle.c_str());
+            std::snprintf(draft.inputSwizzle.data(), draft.inputSwizzle.size(),
+                          "%s", settings.basis.inputSwizzle.c_str());
             draft.threadCount = settings.basis.threadCount;
-            draft.etc1sCompressionLevel =
-                settings.basis.etc1sCompressionLevel;
+            draft.etc1sCompressionLevel = settings.basis.etc1sCompressionLevel;
             draft.etc1sQualityLevel = settings.basis.etc1sQualityLevel;
             draft.uastcQualityLevel = settings.basis.uastcQualityLevel;
             draft.uastcRdo = settings.basis.uastcRdo;
-            draft.uastcRdoQualityScalar =
-                settings.basis.uastcRdoQualityScalar;
-            draft.uastcRdoDictionarySize =
-                settings.basis.uastcRdoDictionarySize;
+            draft.uastcRdoQualityScalar = settings.basis.uastcRdoQualityScalar;
+            draft.uastcRdoDictionarySize = settings.basis.uastcRdoDictionarySize;
             draft.zstdLevel = settings.zstdLevel;
             draft.transcodeFormat = settings.transcodeFormat;
             draft.highQualityTranscode = settings.highQualityTranscode;
@@ -229,12 +207,8 @@ TextureInspector::ImportDraft& TextureInspector::draftFor(
 
         draft.transferFunction = texture.colorSpace();
         const auto supportedTarget = std::find_if(
-            transcodeFormats.begin(),
-            transcodeFormats.end(),
-            [&](const auto& option)
-            {
-                return option.first == texture.format();
-            });
+            transcodeFormats.begin(), transcodeFormats.end(),
+            [&](const auto& option) { return option.first == texture.format(); });
         if (supportedTarget != transcodeFormats.end())
         {
             draft.transcodeFormat = texture.format();
@@ -258,47 +232,42 @@ std::optional<importer::texture::TextureReimportRequest> TextureInspector::draw(
     }
 
     const asset::TextureAsset& texture = assets.texture(target);
-    const importer::texture::TextureImportRecord* importRecord = textureImports == nullptr
-        ? nullptr
-        : textureImports->find(target);
+    const importer::texture::TextureImportRecord* importRecord =
+        textureImports == nullptr ? nullptr : textureImports->find(target);
     ImportDraft& draft = draftFor(target, texture, importRecord);
 
-    ImGui::SeparatorText("Texture Asset");
-    drawProperty("Name", displayName(texture.name(), "Unnamed Texture"));
+    const char* name = displayName(texture.name(), "Unnamed Texture");
+    static_cast<void>(drawInspectorHeader("TEX", ImVec4(0.42f, 0.78f, 0.58f, 1.0f), name, false));
 
-    ImGui::SeparatorText("Preview");
-    drawTextureImage(
-        texturePreviews,
-        target,
-        texture,
-        ImGui::GetContentRegionAvail().x,
-        320.0f);
+    // Compact preview + key metrics
+    drawTextureImage(texturePreviews, target, texture, ImGui::GetContentRegionAvail().x, 190.0f);
 
-    ImGui::SeparatorText("Current Result");
-    const std::string dimensions = std::to_string(texture.width()) +
-        " x " + std::to_string(texture.height());
-    drawProperty("Size", dimensions.c_str());
-    drawProperty("Format", textureFormatName(texture.format()));
-    drawProperty(
-        "Transfer Function",
-        texture.colorSpace() == asset::TextureColorSpace::Srgb ? "sRGB" : "Linear");
-    drawProperty(
-        "Mip Levels",
-        static_cast<uint32_t>(texture.mipLevels().size()));
-    const std::string payloadSize = byteSizeName(texture.payload().size());
-    drawProperty("CPU Payload", payloadSize.c_str());
+    if (editorSectionHeader("Texture Info", true))
+    {
+        if (beginPropertyGrid("##TexInfoGrid", 0.38f))
+        {
+            const std::string dimensions =
+                std::to_string(texture.width()) + " x " + std::to_string(texture.height());
+            drawMonoProperty("Dimensions", dimensions.c_str());
+            drawMonoProperty("Format", textureFormatName(texture.format()));
+            drawMonoProperty("Transfer",
+                             texture.colorSpace() == asset::TextureColorSpace::Srgb ? "sRGB" : "Linear");
+            drawProperty("Mip Levels", static_cast<uint32_t>(texture.mipLevels().size()));
+            drawMonoProperty("CPU Payload", byteSizeName(texture.payload().size()).c_str());
+            if (importRecord != nullptr)
+            {
+                drawMonoProperty("Revision", std::to_string(importRecord->revision).c_str());
+                drawMonoProperty("Source", importRecord->sourcePath.filename().string().c_str());
+            }
+            endPropertyGrid();
+        }
+    }
 
-    ImGui::SeparatorText("Import Settings");
     if (importRecord != nullptr)
     {
-        drawProperty("Source", importRecord->sourcePath.string().c_str());
-        drawProperty("Cooked KTX2", importRecord->cookedPath.string().c_str());
-        const std::string revision = std::to_string(importRecord->revision);
-        drawProperty("Revision", revision.c_str());
         if (importRecord->reimporting)
         {
-            ImGui::TextDisabled(
-                "Cooking and importing KTX2 in the background...");
+            ImGui::TextDisabled("Cooking and importing KTX2 in background...");
         }
         if (!importRecord->lastError.empty())
         {
@@ -307,149 +276,87 @@ std::optional<importer::texture::TextureReimportRequest> TextureInspector::draw(
     }
     else
     {
-        ImGui::TextDisabled(
-            "This texture has no source import record and cannot be reimported.");
+        ImGui::TextDisabled("No source import record (read-only).");
     }
 
-    drawEnumCombo(
-        "Transfer Function",
-        "##TextureTransferFunction",
-        draft.transferFunction,
-        transferFunctions);
-    drawEnumCombo(
-        "KTX2 Encoding",
-        "##TexturePayloadEncoding",
-        draft.payloadEncoding,
-        payloadEncodings);
-    drawCheckbox(
-        "Generate Mips",
-        "##TextureGenerateMips",
-        draft.generateMipmaps);
-    if (draft.generateMipmaps)
+    if (editorSectionHeader("Import Settings", importRecord != nullptr))
     {
-        drawEnumCombo(
-            "Mip Filter",
-            "##TextureMipFilter",
-            draft.mipFilter,
-            mipFilters);
-        drawEnumCombo(
-            "Mip Edge",
-            "##TextureMipEdge",
-            draft.mipEdgeMode,
-            mipEdgeModes);
-    }
-
-    const bool normalMapChanged = drawCheckbox(
-        "Normal Map",
-        "##TextureNormalMap",
-        draft.normalMap);
-    if (normalMapChanged && draft.normalMap)
-    {
-        draft.transferFunction = asset::TextureColorSpace::Linear;
-        draft.transcodeFormat = asset::TextureFormat::BC5UNorm;
-    }
-    if (beginPropertyRow("Input Swizzle", true))
-    {
-        ImGui::InputText(
-            "##TextureInputSwizzle",
-            draft.inputSwizzle.data(),
-            draft.inputSwizzle.size());
-        endPropertyRow();
-    }
-    drawUIntSlider(
-        "Threads",
-        "##TextureThreads",
-        draft.threadCount,
-        1,
-        64);
-
-    if (draft.payloadEncoding == importer::texture::KtxPayloadEncoding::Etc1s)
-    {
-        drawUIntSlider(
-            "ETC1S Level",
-            "##TextureEtc1sLevel",
-            draft.etc1sCompressionLevel,
-            0,
-            6);
-        drawUIntSlider(
-            "ETC1S Quality",
-            "##TextureEtc1sQuality",
-            draft.etc1sQualityLevel,
-            1,
-            255);
-    }
-    else if (draft.payloadEncoding == importer::texture::KtxPayloadEncoding::Uastc)
-    {
-        drawUIntSlider(
-            "UASTC Quality",
-            "##TextureUastcQuality",
-            draft.uastcQualityLevel,
-            0,
-            4);
-        drawCheckbox(
-            "UASTC RDO",
-            "##TextureUastcRdo",
-            draft.uastcRdo);
-        if (draft.uastcRdo)
+        if (beginPropertyGrid("##TexImportGrid", 0.42f))
         {
-            if (beginPropertyRow("RDO Scalar", true))
+            drawEnumCombo("Transfer", "##TextureTransferFunction", draft.transferFunction, transferFunctions);
+            drawEnumCombo("Encoding", "##TexturePayloadEncoding", draft.payloadEncoding, payloadEncodings);
+            drawCheckbox("Gen Mips", "##TextureGenerateMips", draft.generateMipmaps);
+            if (draft.generateMipmaps)
             {
-                ImGui::SliderFloat(
-                    "##TextureUastcRdoScalar",
-                    &draft.uastcRdoQualityScalar,
-                    0.001f,
-                    50.0f,
-                    "%.3f",
-                    ImGuiSliderFlags_Logarithmic);
+                drawEnumCombo("Mip Filter", "##TextureMipFilter", draft.mipFilter, mipFilters);
+                drawEnumCombo("Mip Edge", "##TextureMipEdge", draft.mipEdgeMode, mipEdgeModes);
+            }
+
+            const bool normalMapChanged = drawCheckbox("Normal Map", "##TextureNormalMap", draft.normalMap);
+            if (normalMapChanged && draft.normalMap)
+            {
+                draft.transferFunction = asset::TextureColorSpace::Linear;
+                draft.transcodeFormat = asset::TextureFormat::BC5UNorm;
+            }
+            if (beginPropertyRow("Swizzle", true))
+            {
+                ImGui::PushFont(editorFontMono(), 0.0f);
+                ImGui::InputText("##TextureInputSwizzle", draft.inputSwizzle.data(), draft.inputSwizzle.size());
+                ImGui::PopFont();
                 endPropertyRow();
             }
-            drawUIntSlider(
-                "RDO Dictionary",
-                "##TextureUastcRdoDictionary",
-                draft.uastcRdoDictionarySize,
-                64,
-                65536);
+            drawUIntSlider("Threads", "##TextureThreads", draft.threadCount, 1, 64);
+
+            if (draft.payloadEncoding == importer::texture::KtxPayloadEncoding::Etc1s)
+            {
+                drawUIntSlider("ETC1S Level", "##TextureEtc1sLevel", draft.etc1sCompressionLevel, 0, 6);
+                drawUIntSlider("ETC1S Quality", "##TextureEtc1sQuality", draft.etc1sQualityLevel, 1, 255);
+            }
+            else if (draft.payloadEncoding == importer::texture::KtxPayloadEncoding::Uastc)
+            {
+                drawUIntSlider("UASTC Quality", "##TextureUastcQuality", draft.uastcQualityLevel, 0, 4);
+                drawCheckbox("UASTC RDO", "##TextureUastcRdo", draft.uastcRdo);
+                if (draft.uastcRdo)
+                {
+                    if (beginPropertyRow("RDO Scalar", true))
+                    {
+                        ImGui::PushFont(editorFontMono(), 0.0f);
+                        ImGui::SliderFloat("##TextureUastcRdoScalar", &draft.uastcRdoQualityScalar,
+                                           0.001f, 50.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+                        ImGui::PopFont();
+                        endPropertyRow();
+                    }
+                    drawUIntSlider("RDO Dict", "##TextureUastcRdoDictionary",
+                                   draft.uastcRdoDictionarySize, 64, 65536);
+                }
+            }
+
+            const bool zstdAvailable =
+                draft.payloadEncoding != importer::texture::KtxPayloadEncoding::Etc1s;
+            ImGui::BeginDisabled(!zstdAvailable);
+            drawUIntSlider("Zstd Level", "##TextureZstdLevel", draft.zstdLevel, 0, 22);
+            ImGui::EndDisabled();
+
+            endPropertyGrid();
         }
     }
 
-    const bool zstdAvailable =
-        draft.payloadEncoding != importer::texture::KtxPayloadEncoding::Etc1s;
-    ImGui::BeginDisabled(!zstdAvailable);
-    drawUIntSlider(
-        "Zstd Level",
-        "##TextureZstdLevel",
-        draft.zstdLevel,
-        0,
-        22);
-    ImGui::EndDisabled();
-    if (!zstdAvailable)
-    {
-        ImGui::TextDisabled("ETC1S uses BasisLZ; Zstd is unavailable.");
-    }
-
-    ImGui::SeparatorText("Runtime Transcode");
     const bool requiresTranscode =
         draft.payloadEncoding != importer::texture::KtxPayloadEncoding::Uncompressed;
-    ImGui::BeginDisabled(!requiresTranscode);
-    drawEnumCombo(
-        "Texture Format",
-        "##TextureTranscodeFormat",
-        draft.transcodeFormat,
-        transcodeFormats);
-    drawCheckbox(
-        "High Quality",
-        "##TextureHighQualityTranscode",
-        draft.highQualityTranscode);
-    ImGui::EndDisabled();
-    if (!requiresTranscode)
+    if (editorSectionHeader("Runtime Transcode", requiresTranscode))
     {
-        ImGui::TextDisabled(
-            "Uncompressed KTX2 keeps its stored pixel format.");
+        if (beginPropertyGrid("##TexTranscodeGrid", 0.42f))
+        {
+            ImGui::BeginDisabled(!requiresTranscode);
+            drawEnumCombo("Format", "##TextureTranscodeFormat", draft.transcodeFormat, transcodeFormats);
+            drawCheckbox("High Quality", "##TextureHighQualityTranscode", draft.highQualityTranscode);
+            ImGui::EndDisabled();
+            endPropertyGrid();
+        }
     }
 
     bool invalidSettings = false;
-    if (draft.normalMap &&
-        draft.transferFunction == asset::TextureColorSpace::Srgb)
+    if (draft.normalMap && draft.transferFunction == asset::TextureColorSpace::Srgb)
     {
         invalidSettings = true;
         drawValidationMessage("Normal-map encoding requires Linear data.");
@@ -460,29 +367,22 @@ std::optional<importer::texture::TextureReimportRequest> TextureInspector::draw(
          draft.transcodeFormat == asset::TextureFormat::BC5UNorm))
     {
         invalidSettings = true;
-        drawValidationMessage(
-            "BC4 and BC5 have no sRGB representation; choose Linear or another runtime format.");
+        drawValidationMessage("BC4/BC5 have no sRGB representation; choose Linear or another format.");
     }
     if (draft.inputSwizzle[0] != '\0')
     {
         const std::string swizzle(draft.inputSwizzle.data());
-        if (swizzle.size() != 4 ||
-            swizzle.find_first_not_of("rgba01") != std::string::npos)
+        if (swizzle.size() != 4 || swizzle.find_first_not_of("rgba01") != std::string::npos)
         {
             invalidSettings = true;
-            drawValidationMessage(
-                "Input swizzle must contain exactly four rgba01 components.");
+            drawValidationMessage("Input swizzle must contain exactly 4 rgba01 components.");
         }
     }
 
     ImGui::Spacing();
-    const bool reimporting =
-        importRecord != nullptr && importRecord->reimporting;
-    ImGui::BeginDisabled(
-        importRecord == nullptr || invalidSettings || reimporting);
-    const bool reimport = editorButton(
-        reimporting ? "Cooking..." : "Reimport",
-        ImVec2(-1.0f, 0.0f));
+    const bool reimporting = importRecord != nullptr && importRecord->reimporting;
+    ImGui::BeginDisabled(importRecord == nullptr || invalidSettings || reimporting);
+    const bool reimport = editorButton(reimporting ? "Cooking..." : "Reimport", ImVec2(-1.0f, 0.0f), true);
     ImGui::EndDisabled();
     if (!reimport)
     {

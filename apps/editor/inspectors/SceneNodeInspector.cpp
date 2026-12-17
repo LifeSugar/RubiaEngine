@@ -1,5 +1,6 @@
 #include "inspectors/SceneNodeInspector.hpp"
 
+#include "EditorTheme.hpp"
 #include "asset/AssetManager.hpp"
 #include "inspectors/InspectorWidgets.hpp"
 #include "scene/Scene.hpp"
@@ -23,31 +24,35 @@ std::optional<InspectorTarget> SceneNodeInspector::draw(
     }
 
     const scene::SceneNode& node = scene.nodes()[target.nodeIndex];
-    ImGui::SeparatorText("Scene Node");
-    drawProperty("Name", displayName(node.name, "Unnamed SceneNode"));
-    drawProperty("Node Index", target.nodeIndex);
-    drawProperty(
-        "Parent",
-        node.parent == scene::kInvalidSceneNodeIndex ? "Scene Root" : "SceneNode");
+    const char* name = displayName(node.name, "Unnamed SceneNode");
+    static_cast<void>(drawInspectorHeader("NODE", ImVec4(0.45f, 0.72f, 0.94f, 1.0f), name, false));
 
-    ImGui::SeparatorText("Components");
-    if (node.model && assets.contains(node.model))
+    std::optional<InspectorTarget> navigation;
+    if (editorSectionHeader("Overview", true))
     {
-        const asset::ModelAsset& model = assets.model(node.model);
-        if (drawReference(
-                "Model",
-                displayName(model.name(), "Unnamed Model"),
-                0))
+        if (beginPropertyGrid("##SceneNodeOverview", 0.34f))
         {
-            return InspectorTarget{node.model};
+            drawProperty("Name", name);
+            drawProperty("Node Index", target.nodeIndex);
+            drawProperty("Parent", node.parent == scene::kInvalidSceneNodeIndex ? "Scene Root" : "SceneNode");
+
+            if (node.model && assets.contains(node.model))
+            {
+                const asset::ModelAsset& model = assets.model(node.model);
+                if (drawReference("Model", displayName(model.name(), "Unnamed Model"), 0))
+                {
+                    navigation = InspectorTarget{node.model};
+                }
+            }
+            else
+            {
+                drawProperty("Model", "None");
+            }
+            endPropertyGrid();
         }
     }
-    else
-    {
-        drawProperty("Model", "None");
-    }
 
-    return std::nullopt;
+    return navigation;
 }
 
 } // namespace rubia::editor

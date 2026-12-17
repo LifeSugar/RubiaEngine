@@ -16,39 +16,111 @@ namespace rubia::editor
 namespace
 {
 
-void loadEditorFont(ImGuiIO& io)
+void mergeCjkFallback(ImGuiIO& io, float size, bool bold)
 {
-    constexpr float fontSize = 15.0f;
-    ImFontConfig fontConfig;
-    fontConfig.Flags |= ImFontFlags_NoLoadError;
-    // Use a compact proportional UI face. Do not redistribute platform fonts.
     const char* windowsDirectory = std::getenv("WINDIR");
+    const std::filesystem::path winRoot =
+        windowsDirectory ? std::filesystem::path(windowsDirectory) / "Fonts" : std::filesystem::path{};
+
     const std::filesystem::path candidates[] = {
-        windowsDirectory ? std::filesystem::path(windowsDirectory) / "Fonts/tahoma.ttf" : std::filesystem::path{},
-        "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"};
+        winRoot.empty() ? std::filesystem::path{} : winRoot / (bold ? "msyhbd.ttc" : "msyh.ttc"),
+        winRoot.empty() ? std::filesystem::path{} : winRoot / "msyh.ttc",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"};
+
+    ImFontConfig mergeConfig;
+    mergeConfig.MergeMode = true;
+    mergeConfig.Flags |= ImFontFlags_NoLoadError;
+    mergeConfig.FontNo = 0;
+
     for (const auto& path : candidates)
     {
         std::error_code error;
-        if (path.empty() || !std::filesystem::is_regular_file(path, error)) continue;
-        if (ImFont* font = io.Fonts->AddFontFromFileTTF(path.u8string().c_str(), fontSize, &fontConfig))
+        if (path.empty() || !std::filesystem::is_regular_file(path, error))
         {
-            io.FontDefault = font;
-            break;
+            continue;
+        }
+        if (io.Fonts->AddFontFromFileTTF(path.u8string().c_str(), size, &mergeConfig))
+        {
+            return;
         }
     }
+}
+
+ImFont* loadFirstAvailableFont(ImGuiIO& io,
+                               const char* debugName,
+                               float size,
+                               const std::filesystem::path* candidates,
+                               std::size_t count,
+                               bool mergeCjk,
+                               bool boldCjk = false)
+{
+    ImFontConfig config;
+    config.Flags |= ImFontFlags_NoLoadError;
+    std::snprintf(config.Name, sizeof(config.Name), "%s", debugName);
+
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        std::error_code error;
+        if (candidates[i].empty() || !std::filesystem::is_regular_file(candidates[i], error))
+        {
+            continue;
+        }
+        if (ImFont* font = io.Fonts->AddFontFromFileTTF(candidates[i].u8string().c_str(), size, &config))
+        {
+            if (mergeCjk)
+            {
+                mergeCjkFallback(io, size, boldCjk);
+            }
+            return font;
+        }
+    }
+    return nullptr;
+}
+
+void loadEditorFont(ImGuiIO& io)
+{
+    constexpr float kUiFontSize = 13.5f;
+    constexpr float kMonoFontSize = 12.5f;
+
+    const char* windowsDirectory = std::getenv("WINDIR");
+    const std::filesystem::path winFonts =
+        windowsDirectory ? std::filesystem::path(windowsDirectory) / "Fonts" : std::filesystem::path{};
+
+    // 1. Primary compact UI sans-serif (Regular)
+    const std::filesystem::path uiRegularCandidates[] = {
+        winFonts.empty() ? std::filesystem::path{} : winFonts / "segoeui.ttf",
+        "/System/Library/Fonts/SFNS.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"};
+    io.FontDefault = loadFirstAvailableFont(
+        io, "Rubia UI", kUiFontSize, uiRegularCandidates, std::size(uiRegularCandidates), true, false);
+
     if (!io.FontDefault)
     {
-        fontConfig.SizePixels = fontSize;
-        io.FontDefault = io.Fonts->AddFontDefault(&fontConfig);
+        ImFontConfig fallbackConfig;
+        fallbackConfig.SizePixels = kUiFontSize;
+        std::snprintf(fallbackConfig.Name, sizeof(fallbackConfig.Name), "Rubia UI");
+        io.FontDefault = io.Fonts->AddFontDefault(&fallbackConfig);
     }
 
+    // 2. SemiBold weight for section headers, active tabs, and brand chrome
+    const std::filesystem::path uiBoldCandidates[] = {
+        winFonts.empty() ? std::filesystem::path{} : winFonts / "seguisb.ttf",
+        winFonts.empty() ? std::filesystem::path{} : winFonts / "segoeuib.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"};
+    static_cast<void>(loadFirstAvailableFont(
+        io, "Rubia Bold", kUiFontSize, uiBoldCandidates, std::size(uiBoldCandidates), true, true));
+
+    // 3. Tabular monospace for numeric readouts, transform values, and console logs
     const std::filesystem::path relativeMonoPath = "assets/fonts/FiraCode/FiraCode-Regular.ttf";
-    const std::filesystem::path monoPaths[] = {
-        relativeMonoPath, std::filesystem::path(PROJECT_SOURCE_DIR) / relativeMonoPath};
-    std::snprintf(fontConfig.Name, sizeof(fontConfig.Name), "Rubia Console");
-    for (const auto& path : monoPaths)
-        if (io.Fonts->AddFontFromFileTTF(path.u8string().c_str(), 14.0f, &fontConfig)) break;
+    const std::filesystem::path monoCandidates[] = {
+        relativeMonoPath,
+        std::filesystem::path(PROJECT_SOURCE_DIR) / relativeMonoPath,
+        winFonts.empty() ? std::filesystem::path{} : winFonts / "consola.ttf"};
+    static_cast<void>(loadFirstAvailableFont(
+        io, "Rubia Mono", kMonoFontSize, monoCandidates, std::size(monoCandidates), true, false));
 }
 
 } // namespace

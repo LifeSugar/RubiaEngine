@@ -20,11 +20,13 @@ void drawPreferencesPanel(bool* open)
     }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(ImVec2(
-        std::min(560.0f * scale, viewport->WorkSize.x),
-        std::min(660.0f * scale, viewport->WorkSize.y)), ImGuiCond_FirstUseEver);
+    const float scale = std::max(1.0f, ImGui::GetStyle().FontScaleDpi);
+    ImGui::SetNextWindowSize(
+        ImVec2(std::min(440.0f * scale, viewport->WorkSize.x),
+               std::min(430.0f * scale, viewport->WorkSize.y)),
+        ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+
     if (!beginEditorWindow("Preference", open, ImGuiWindowFlags_NoDocking))
     {
         ImGui::End();
@@ -36,51 +38,76 @@ void drawPreferencesPanel(bool* open)
     {
         if (ImGui::BeginTabItem("Appearance"))
         {
-            ImGui::Spacing();
-            ImGui::TextWrapped(ImGui::GetIO().IniFilename
-                ? "Changes apply immediately and are saved automatically."
-                : "Changes apply immediately for this session.");
-            ImGui::SeparatorText("Theme");
-            if (widgets::beginPropertyRow("Preset", true))
+            ImGui::TextDisabled(ImGui::GetIO().IniFilename
+                ? "Changes apply live and persist automatically."
+                : "Changes apply live for this session.");
+
+            if (editorSectionHeader("Theme Preset", true))
             {
-                if (ImGui::BeginCombo("##ThemePreset", editorThemePresetName(settings->preset)))
+                if (widgets::beginPropertyGrid("##ThemePresetGrid", 0.34f))
                 {
-                    for (int index = 0; index < static_cast<int>(EditorThemePreset::Count); ++index)
+                    if (widgets::beginPropertyRow("Preset", true))
                     {
-                        const auto preset = static_cast<EditorThemePreset>(index);
-                        const bool selected = settings->preset == preset;
-                        if (ImGui::Selectable(editorThemePresetName(preset), selected))
+                        if (ImGui::BeginCombo("##ThemePreset", editorThemePresetName(settings->preset)))
                         {
-                            *settings = makeEditorThemePreset(preset);
-                            changed = true;
+                            for (int index = 0; index < static_cast<int>(EditorThemePreset::Count); ++index)
+                            {
+                                const auto preset = static_cast<EditorThemePreset>(index);
+                                const bool selected = settings->preset == preset;
+                                if (ImGui::Selectable(editorThemePresetName(preset), selected))
+                                {
+                                    *settings = makeEditorThemePreset(preset);
+                                    changed = true;
+                                }
+                                if (selected)
+                                {
+                                    ImGui::SetItemDefaultFocus();
+                                }
+                            }
+                            ImGui::EndCombo();
                         }
-                        if (selected)
+                        widgets::endPropertyRow();
+                    }
+                    widgets::endPropertyGrid();
+                }
+            }
+
+            if (editorSectionHeader("Palette Tokens", true))
+            {
+                constexpr const char* kLabels[] = {
+                    "Wells / Canvas",
+                    "Panels",
+                    "Controls",
+                    "Hover",
+                    "Borders",
+                    "Accent",
+                    "Selection",
+                    "Text",
+                    "Muted Text"};
+                static_assert(sizeof(kLabels) / sizeof(kLabels[0]) ==
+                              static_cast<std::size_t>(EditorThemeColor::Count));
+
+                if (widgets::beginPropertyGrid("##ThemeColorsGrid", 0.34f))
+                {
+                    for (std::size_t index = 0; index < settings->colors.size(); ++index)
+                    {
+                        if (widgets::beginPropertyRow(kLabels[index], true))
                         {
-                            ImGui::SetItemDefaultFocus();
+                            ImGui::PushFont(editorFontMono(), 0.0f);
+                            changed |= ImGui::ColorEdit3(
+                                "##Color",
+                                settings->colors[index].data(),
+                                ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoOptions);
+                            ImGui::PopFont();
+                            widgets::endPropertyRow();
                         }
                     }
-                    ImGui::EndCombo();
-                }
-                widgets::endPropertyRow();
-            }
-            ImGui::TextDisabled("Selecting a preset replaces custom colors.");
-            ImGui::SeparatorText("Editor colors");
-            constexpr const char* labels[] = {
-                "Background", "Panels", "Controls", "Hover", "Borders",
-                "Accent", "Selection", "Text", "Muted text"};
-            static_assert(sizeof(labels) / sizeof(labels[0]) ==
-                static_cast<std::size_t>(EditorThemeColor::Count));
-            for (std::size_t index = 0; index < settings->colors.size(); ++index)
-            {
-                if (widgets::beginPropertyRow(labels[index], true))
-                {
-                    changed |= ImGui::ColorEdit3("##Color", settings->colors[index].data(),
-                        ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoOptions);
-                    widgets::endPropertyRow();
+                    widgets::endPropertyGrid();
                 }
             }
+
             ImGui::Spacing();
-            if (editorButton("Reset colors", ImVec2(-1.0f, 0.0f)))
+            if (editorButton("Reset Preset Defaults", ImVec2(-1.0f, 0.0f)))
             {
                 *settings = makeEditorThemePreset(settings->preset);
                 changed = true;
@@ -89,6 +116,7 @@ void drawPreferencesPanel(bool* open)
         }
         ImGui::EndTabBar();
     }
+
     ImGui::End();
     if (changed)
     {

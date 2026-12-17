@@ -22,7 +22,8 @@ public:
         const ApplicationGuiContext& context) override;
 
 private:
-    void drawDockSpace();
+    void drawDockSpace(const ApplicationGuiContext& context);
+    void drawStatusBar(const ApplicationGuiContext& context, float height);
     [[nodiscard]] std::optional<float> drawSceneViewport(
         const ApplicationGuiContext& context);
     void drawRendererStats(const ApplicationGuiContext& context);
@@ -40,7 +41,9 @@ private:
     bool showInspector_ = true;
     bool showAssets_ = true;
     bool showSceneViewport_ = true;
-    bool showRendererStats_ = true;
+    bool showViewportHud_ = true;
+    bool showStatusBar_ = true;
+    bool showRendererStats_ = false;
     bool showConsole_ = true;
     bool showPreferences_ = false;
 };

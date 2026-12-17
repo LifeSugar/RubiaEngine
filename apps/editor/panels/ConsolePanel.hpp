@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iosfwd>
@@ -26,8 +27,7 @@ private:
     uint64_t revision_ = 0;
 };
 
-/// Mirrors one standard stream to ConsoleLogBuffer without hiding terminal
-/// output.
+/// Mirrors one standard stream to ConsoleLogBuffer without hiding terminal output.
 class ConsoleTeeStreamBuffer final : public std::streambuf
 {
 public:
@@ -37,9 +37,7 @@ public:
 
 protected:
     int_type overflow(int_type value) override;
-    std::streamsize xsputn(
-        const char* text,
-        std::streamsize size) override;
+    std::streamsize xsputn(const char* text, std::streamsize size) override;
     int sync() override;
 
 private:
@@ -69,6 +67,7 @@ private:
     std::streambuf* previousCerr_ = nullptr;
     std::string cachedText_;
     uint64_t cachedRevision_ = 0;
+    std::array<char, 128> filter_{};
     bool autoScroll_ = true;
 };
 

@@ -1,9 +1,9 @@
-#include "EditorTheme.hpp"
 #include "inspectors/MaterialInspector.hpp"
 
+#include "EditorTheme.hpp"
 #include "asset/AssetManager.hpp"
-#include "render/ApplicationGuiRenderBridge.hpp"
 #include "inspectors/InspectorWidgets.hpp"
+#include "render/ApplicationGuiRenderBridge.hpp"
 #include "render/PipelineVariantKey.hpp"
 #include "render/RenderQueue.hpp"
 
@@ -18,23 +18,21 @@
 
 namespace rubia::editor
 {
-
 namespace
 {
 
-[[nodiscard]] const char* materialValueTypeName(
-    asset::MaterialValueType type) noexcept
+[[nodiscard]] const char* materialValueTypeName(asset::MaterialValueType type) noexcept
 {
     switch (type)
     {
-    case asset::MaterialValueType::Float: return "Float";
-    case asset::MaterialValueType::Float2: return "Float2";
-    case asset::MaterialValueType::Float3: return "Float3";
-    case asset::MaterialValueType::Float4: return "Float4";
+    case asset::MaterialValueType::Float:   return "Float";
+    case asset::MaterialValueType::Float2:  return "Float2";
+    case asset::MaterialValueType::Float3:  return "Float3";
+    case asset::MaterialValueType::Float4:  return "Float4";
     case asset::MaterialValueType::Matrix4: return "Matrix4";
-    case asset::MaterialValueType::Int: return "Int";
-    case asset::MaterialValueType::UInt: return "UInt";
-    case asset::MaterialValueType::Bool: return "Bool";
+    case asset::MaterialValueType::Int:     return "Int";
+    case asset::MaterialValueType::UInt:    return "UInt";
+    case asset::MaterialValueType::Bool:    return "Bool";
     }
     return "Unknown";
 }
@@ -43,19 +41,19 @@ namespace
 {
     switch (stage)
     {
-    case asset::ShaderStage::Vertex: return "Vertex";
-    case asset::ShaderStage::Fragment: return "Fragment";
-    case asset::ShaderStage::Compute: return "Compute";
+    case asset::ShaderStage::Vertex:   return "VS";
+    case asset::ShaderStage::Fragment: return "PS";
+    case asset::ShaderStage::Compute:  return "CS";
     }
-    return "Unknown";
+    return "?";
 }
 
 [[nodiscard]] const char* renderQueueName(render::RenderQueue queue) noexcept
 {
     switch (queue)
     {
-    case render::RenderQueue::Opaque: return "Opaque";
-    case render::RenderQueue::AlphaClip: return "Alpha Clip";
+    case render::RenderQueue::Opaque:      return "Opaque";
+    case render::RenderQueue::AlphaClip:   return "Alpha Clip";
     case render::RenderQueue::Transparent: return "Transparent";
     }
     return "Unknown";
@@ -65,14 +63,14 @@ namespace
 {
     switch (compare)
     {
-    case asset::DepthCompare::Never: return "Never";
-    case asset::DepthCompare::Less: return "Less";
-    case asset::DepthCompare::Equal: return "Equal";
-    case asset::DepthCompare::LessEqual: return "Less Equal";
-    case asset::DepthCompare::Greater: return "Greater";
-    case asset::DepthCompare::NotEqual: return "Not Equal";
-    case asset::DepthCompare::GreaterEqual: return "Greater Equal";
-    case asset::DepthCompare::Always: return "Always";
+    case asset::DepthCompare::Never:        return "Never";
+    case asset::DepthCompare::Less:         return "Less";
+    case asset::DepthCompare::Equal:        return "Equal";
+    case asset::DepthCompare::LessEqual:    return "LessEqual";
+    case asset::DepthCompare::Greater:      return "Greater";
+    case asset::DepthCompare::NotEqual:     return "NotEqual";
+    case asset::DepthCompare::GreaterEqual: return "GreaterEqual";
+    case asset::DepthCompare::Always:       return "Always";
     }
     return "Unknown";
 }
@@ -81,8 +79,8 @@ namespace
 {
     switch (mode)
     {
-    case render::PipelineBlendMode::Disabled: return "Disabled";
-    case render::PipelineBlendMode::Alpha: return "Alpha";
+    case render::PipelineBlendMode::Disabled: return "Off";
+    case render::PipelineBlendMode::Alpha:    return "Alpha";
     }
     return "Unknown";
 }
@@ -91,26 +89,25 @@ namespace
 {
     switch (mode)
     {
-    case render::PipelineCullMode::None: return "None";
+    case render::PipelineCullMode::None:  return "None";
     case render::PipelineCullMode::Front: return "Front";
-    case render::PipelineCullMode::Back: return "Back";
+    case render::PipelineCullMode::Back:  return "Back";
     }
     return "Unknown";
 }
 
-void drawMaterialParameterValue(
-    const asset::MaterialParameterDesc& parameter,
-    const std::vector<std::byte>& parameterData)
+void drawMaterialParameterValue(const asset::MaterialParameterDesc& parameter,
+                                const std::vector<std::byte>& parameterData)
 {
-    const uint32_t valueSize =
-        asset::MaterialTemplateAsset::valueSize(parameter.type);
+    const uint32_t valueSize = asset::MaterialTemplateAsset::valueSize(parameter.type);
     if (parameter.byteOffset > parameterData.size() ||
         valueSize > parameterData.size() - parameter.byteOffset)
     {
-        ImGui::TextDisabled("Invalid parameter data");
+        ImGui::TextDisabled("Invalid data");
         return;
     }
 
+    ImGui::PushFont(editorFontMono(), 0.0f);
     const std::byte* source = parameterData.data() + parameter.byteOffset;
     switch (parameter.type)
     {
@@ -125,49 +122,33 @@ void drawMaterialParameterValue(
     case asset::MaterialValueType::Float3:
     case asset::MaterialValueType::Float4:
     {
-        const uint32_t componentCount =
+        const uint32_t count =
             static_cast<uint32_t>(parameter.type) -
             static_cast<uint32_t>(asset::MaterialValueType::Float2) + 2;
-        std::array<float, 4> values{};
-        std::memcpy(
-            values.data(),
-            source,
-            componentCount * sizeof(float));
-        if (componentCount == 2)
+        std::array<float, 4> v{};
+        std::memcpy(v.data(), source, count * sizeof(float));
+        if (count == 2)
         {
-            ImGui::Text("(%.3f, %.3f)", values[0], values[1]);
+            ImGui::Text("%.3f, %.3f", v[0], v[1]);
         }
-        else if (componentCount == 3)
+        else if (count == 3)
         {
-            ImGui::Text(
-                "(%.3f, %.3f, %.3f)",
-                values[0],
-                values[1],
-                values[2]);
+            ImGui::Text("%.3f, %.3f, %.3f", v[0], v[1], v[2]);
         }
         else
         {
-            ImGui::Text(
-                "(%.3f, %.3f, %.3f, %.3f)",
-                values[0],
-                values[1],
-                values[2],
-                values[3]);
+            ImGui::Text("%.2f, %.2f, %.2f, %.2f", v[0], v[1], v[2], v[3]);
         }
         break;
     }
     case asset::MaterialValueType::Matrix4:
     {
-        std::array<float, 16> values{};
-        std::memcpy(values.data(), source, sizeof(values));
+        std::array<float, 16> v{};
+        std::memcpy(v.data(), source, sizeof(v));
         for (uint32_t row = 0; row < 4; ++row)
         {
-            ImGui::Text(
-                "[%.3f, %.3f, %.3f, %.3f]",
-                values[row],
-                values[4 + row],
-                values[8 + row],
-                values[12 + row]);
+            ImGui::Text("[%.2f, %.2f, %.2f, %.2f]",
+                        v[row], v[4 + row], v[8 + row], v[12 + row]);
         }
         break;
     }
@@ -193,6 +174,7 @@ void drawMaterialParameterValue(
         break;
     }
     }
+    ImGui::PopFont();
 }
 
 struct MaterialTextureReimportBatch
@@ -214,9 +196,7 @@ struct MaterialTextureReimportBatch
     std::vector<asset::TextureAssetHandle> visited;
     for (asset::TextureAssetHandle texture : material.textures())
     {
-        if (!texture ||
-            std::find(visited.begin(), visited.end(), texture) !=
-                visited.end())
+        if (!texture || std::find(visited.begin(), visited.end(), texture) != visited.end())
         {
             continue;
         }
@@ -252,60 +232,203 @@ MaterialInspectorOutput MaterialInspector::drawMaterialAsset(
     }
 
     const asset::MaterialAsset& material = assets.material(target);
-    ImGui::SeparatorText("Material Asset");
-    drawProperty("Name", displayName(material.name(), "Unnamed Material"));
+    const char* name = displayName(material.name(), "Unnamed Material");
+    static_cast<void>(drawInspectorHeader("MAT", ImVec4(0.84f, 0.42f, 0.46f, 1.0f), name, false));
 
-    const asset::MaterialTemplateAssetHandle templateHandle =
-        material.materialTemplate();
-    const asset::MaterialTemplateAsset* materialTemplate = nullptr;
-    if (templateHandle && assets.contains(templateHandle))
+    const asset::MaterialRenderState& renderState = material.renderState();
+    const render::RenderQueue queue = render::renderQueueFor(renderState);
+
+    // Compact state badges directly below header
+    if (queue == render::RenderQueue::Transparent)
     {
-        materialTemplate = &assets.materialTemplate(templateHandle);
-        if (drawReference(
-                "Template",
-                displayName(materialTemplate->name(), "Unnamed Template"),
-                0))
-        {
-            navigation = InspectorTarget{templateHandle};
-        }
+        editorBadge("TRANSPARENT", ImVec4(0.45f, 0.78f, 0.90f, 1.0f));
+    }
+    else if (queue == render::RenderQueue::AlphaClip)
+    {
+        editorBadge("ALPHA CLIP", ImVec4(0.88f, 0.70f, 0.34f, 1.0f));
     }
     else
     {
-        drawProperty("Template", "Missing");
+        editorBadge("OPAQUE", ImVec4(0.48f, 0.78f, 0.56f, 1.0f));
+    }
+    if (renderState.doubleSided)
+    {
+        ImGui::SameLine(0.0f, 4.0f);
+        editorBadge("2-SIDED", ImVec4(0.72f, 0.64f, 0.88f, 1.0f));
+    }
+
+    const MaterialTextureReimportBatch reimportBatch =
+        collectTextureReimports(material, textureImports);
+    if (!reimportBatch.requests.empty())
+    {
+        ImGui::SameLine();
+        ImGui::BeginDisabled(reimportBatch.busy);
+        if (editorButton("Reimport Textures"))
+        {
+            output.textureReimports = reimportBatch.requests;
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        {
+            ImGui::SetTooltip(
+                reimportBatch.busy
+                    ? "A material texture is already being reimported"
+                    : "Cook and replace %zu source-backed textures",
+                reimportBatch.requests.size());
+        }
+    }
+
+    const asset::MaterialTemplateAssetHandle templateHandle = material.materialTemplate();
+    const asset::MaterialTemplateAsset* materialTemplate = nullptr;
+    if (beginPropertyGrid("##MatHeaderGrid", 0.34f))
+    {
+        if (templateHandle && assets.contains(templateHandle))
+        {
+            materialTemplate = &assets.materialTemplate(templateHandle);
+            if (drawReference("Template", displayName(materialTemplate->name(), "Unnamed Template"), 0))
+            {
+                navigation = InspectorTarget{templateHandle};
+            }
+        }
+        else
+        {
+            drawProperty("Template", "Missing");
+        }
+        endPropertyGrid();
     }
 
     if (materialTemplate == nullptr)
     {
-        ImGui::SeparatorText("Properties");
-        ImGui::TextDisabled(
-            "Properties unavailable because the template is missing");
+        ImGui::TextDisabled("Properties unavailable because the template is missing");
         return output;
     }
 
-    if (ImGui::CollapsingHeader("Shaders", ImGuiTreeNodeFlags_DefaultOpen))
+    // Properties & Textures (primary editing/inspection data first!)
+    if (editorSectionHeader("Parameters & Textures", true))
     {
-        drawProperty("Source", "Material Template");
+        constexpr ImGuiTableFlags tableFlags =
+            ImGuiTableFlags_BordersInnerV |
+            ImGuiTableFlags_RowBg |
+            ImGuiTableFlags_SizingStretchProp |
+            ImGuiTableFlags_NoSavedSettings;
+        if (ImGui::BeginTable("##MaterialProperties", 3, tableFlags))
+        {
+            ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthStretch, 0.40f);
+            ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.52f);
+            ImGui::TableSetupColumn("##Act", ImGuiTableColumnFlags_WidthFixed, 26.0f);
+
+            for (const asset::MaterialParameterDesc& parameter : materialTemplate->parameters())
+            {
+                ImGui::PushID(parameter.name.c_str());
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                ImGui::TextUnformatted(parameter.name.c_str());
+                ImGui::PopStyleColor();
+                if (ImGui::IsItemHovered())
+                {
+                    ImGui::SetTooltip("%s%s (offset %u)",
+                                      materialValueTypeName(parameter.type),
+                                      parameter.required ? " [required]" : "",
+                                      parameter.byteOffset);
+                }
+                ImGui::TableSetColumnIndex(1);
+                drawMaterialParameterValue(parameter, material.parameterData());
+                ImGui::PopID();
+            }
+
+            const std::vector<asset::TextureAssetHandle>& textures = material.textures();
+            for (const asset::MaterialTextureSlotDesc& slot : materialTemplate->textureSlots())
+            {
+                ImGui::PushID(slot.name.c_str());
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                ImGui::TextUnformatted(slot.name.c_str());
+                ImGui::PopStyleColor();
+                if (ImGui::IsItemHovered())
+                {
+                    ImGui::SetTooltip("Slot %u | Image (%u:%u) | Sampler (%u:%u)",
+                                      slot.slot,
+                                      slot.imageBinding.set, slot.imageBinding.binding,
+                                      slot.samplerBinding.set, slot.samplerBinding.binding);
+                }
+
+                const asset::TextureAssetHandle textureHandle =
+                    slot.slot < textures.size() ? textures[slot.slot] : asset::TextureAssetHandle{};
+                ImGui::TableSetColumnIndex(1);
+                if (textureHandle && assets.contains(textureHandle))
+                {
+                    const asset::TextureAsset& texture = assets.texture(textureHandle);
+                    constexpr float kThumb = 22.0f;
+                    drawTextureImage(texturePreviews, textureHandle, texture, kThumb, kThumb);
+                    ImGui::SameLine(0.0f, 5.0f);
+                    ImGui::TextUnformatted(displayName(texture.name(), "Unnamed Texture"));
+                    ImGui::TableSetColumnIndex(2);
+                    if (editorButton(">", ImVec2(-1.0f, 0.0f)))
+                    {
+                        navigation = InspectorTarget{textureHandle};
+                    }
+                    if (ImGui::IsItemHovered())
+                    {
+                        ImGui::SetTooltip("Inspect texture");
+                    }
+                }
+                else
+                {
+                    ImGui::TextDisabled("None");
+                }
+                ImGui::PopID();
+            }
+
+            ImGui::EndTable();
+        }
+    }
+
+    // Pipeline State
+    if (editorSectionHeader("Pipeline State", true))
+    {
+        const render::PipelineVariantKey pipelineKey =
+            render::makePipelineVariantKey(templateHandle, renderState);
+        const std::string queueLabel =
+            std::string(renderQueueName(queue)) + " (" +
+            std::to_string(render::renderQueueValue(queue)) + ")";
+
+        if (beginPropertyGrid("##MatPipelineGrid", 0.42f))
+        {
+            drawMonoProperty("Queue", queueLabel.c_str());
+            drawMonoProperty("Blend / Cull",
+                             (std::string(blendModeName(pipelineKey.blendMode)) + " / " +
+                              cullModeName(pipelineKey.cullMode)).c_str());
+            drawMonoProperty("Depth Test / Write",
+                             (std::string(pipelineKey.depthTestEnabled ? "On" : "Off") + " / " +
+                              (pipelineKey.depthWriteEnabled ? "On" : "Off")).c_str());
+            drawMonoProperty("Depth Compare", depthCompareName(pipelineKey.depthCompare));
+            if (renderState.alphaClipEnabled)
+            {
+                drawProperty("Alpha Threshold", renderState.alphaClipThreshold);
+            }
+            endPropertyGrid();
+        }
+    }
+
+    // Shaders
+    if (editorSectionHeader("Shaders", false))
+    {
         constexpr ImGuiTableFlags shaderTableFlags =
             ImGuiTableFlags_BordersInnerV |
             ImGuiTableFlags_RowBg |
-            ImGuiTableFlags_SizingStretchProp;
+            ImGuiTableFlags_SizingStretchProp |
+            ImGuiTableFlags_NoSavedSettings;
         if (ImGui::BeginTable("##MaterialShaders", 3, shaderTableFlags))
         {
-            ImGui::TableSetupColumn(
-                "Stage",
-                ImGuiTableColumnFlags_WidthFixed,
-                72.0f);
-            ImGui::TableSetupColumn(
-                "Shader",
-                ImGuiTableColumnFlags_WidthStretch,
-                0.68f);
-            ImGui::TableSetupColumn(
-                "Entry",
-                ImGuiTableColumnFlags_WidthStretch,
-                0.32f);
-            ImGui::TableHeadersRow();
+            ImGui::TableSetupColumn("Stage", ImGuiTableColumnFlags_WidthFixed, 34.0f);
+            ImGui::TableSetupColumn("Shader", ImGuiTableColumnFlags_WidthStretch, 0.62f);
+            ImGui::TableSetupColumn("Entry", ImGuiTableColumnFlags_WidthStretch, 0.38f);
 
-            for (asset::ShaderAssetHandle shaderHandle : assets.shaderProgram(materialTemplate->program()).shaders())
+            ImGui::PushFont(editorFontMono(), 0.0f);
+            for (asset::ShaderAssetHandle shaderHandle :
+                 assets.shaderProgram(materialTemplate->program()).shaders())
             {
                 ImGui::PushID(static_cast<int>(shaderHandle.index));
                 ImGui::TableNextRow();
@@ -313,225 +436,26 @@ MaterialInspectorOutput MaterialInspector::drawMaterialAsset(
                 {
                     const asset::ShaderAsset& shader = assets.shader(shaderHandle);
                     ImGui::TableSetColumnIndex(0);
-                    ImGui::TextUnformatted(shaderStageName(shader.stage()));
+                    ImGui::TextDisabled("%s", shaderStageName(shader.stage()));
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::TextUnformatted(
-                        displayName(shader.name(), "Unnamed Shader"));
+                    ImGui::TextUnformatted(displayName(shader.name(), "Unnamed Shader"));
                     ImGui::TableSetColumnIndex(2);
                     ImGui::TextUnformatted(shader.entryPoint().c_str());
                 }
                 else
                 {
                     ImGui::TableSetColumnIndex(0);
-                    ImGui::TextDisabled("Unknown");
+                    ImGui::TextDisabled("?");
                     ImGui::TableSetColumnIndex(1);
                     ImGui::TextDisabled("Missing Shader");
                 }
                 ImGui::PopID();
             }
+            ImGui::PopFont();
             ImGui::EndTable();
         }
     }
 
-    const MaterialTextureReimportBatch reimportBatch =
-        collectTextureReimports(material, textureImports);
-    bool pipelineStateOpen = true;
-    constexpr ImGuiTableFlags headerTableFlags =
-        ImGuiTableFlags_SizingStretchProp |
-        ImGuiTableFlags_NoSavedSettings;
-    if (ImGui::BeginTable("##PipelineStateHeader", 2, headerTableFlags))
-    {
-        ImGui::TableSetupColumn(
-            "##State",
-            ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn(
-            "##Reimport",
-            ImGuiTableColumnFlags_WidthFixed,
-            94.0f);
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        pipelineStateOpen = ImGui::CollapsingHeader(
-            "Pipeline State",
-            ImGuiTreeNodeFlags_DefaultOpen);
-        ImGui::TableSetColumnIndex(1);
-
-        const bool reimportDisabled =
-            reimportBatch.requests.empty() || reimportBatch.busy;
-        ImGui::BeginDisabled(reimportDisabled);
-        if (editorButton("Reimport All", ImVec2(-1.0f, 0.0f)))
-        {
-            output.textureReimports = reimportBatch.requests;
-        }
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        {
-            if (reimportBatch.requests.empty())
-            {
-                ImGui::SetTooltip(
-                    "This material has no source-backed textures");
-            }
-            else if (reimportBatch.busy)
-            {
-                ImGui::SetTooltip(
-                    "A material texture is already being reimported");
-            }
-            else
-            {
-                ImGui::SetTooltip(
-                    "Cook and replace %zu textures sequentially",
-                    reimportBatch.requests.size());
-            }
-        }
-        ImGui::EndTable();
-    }
-
-    if (pipelineStateOpen)
-    {
-        const asset::MaterialRenderState& renderState = material.renderState();
-        const render::PipelineVariantKey pipelineKey = render::makePipelineVariantKey(
-            templateHandle,
-            renderState);
-        const render::RenderQueue queue = render::renderQueueFor(renderState);
-        const std::string queueLabel =
-            std::string(renderQueueName(queue)) + " (" +
-            std::to_string(render::renderQueueValue(queue)) + ")";
-
-        drawProperty(
-            "Surface",
-            renderState.transparent() ? "Transparent" : "Opaque");
-        drawProperty("Render Queue", queueLabel.c_str());
-        drawProperty("Blend", blendModeName(pipelineKey.blendMode));
-        drawProperty("Cull", cullModeName(pipelineKey.cullMode));
-        drawProperty(
-            "Double Sided",
-            renderState.doubleSided ? "Enabled" : "Disabled");
-        drawProperty(
-            "Depth Test",
-            pipelineKey.depthTestEnabled ? "Enabled" : "Disabled");
-        drawProperty(
-            "Depth Write",
-            pipelineKey.depthWriteEnabled ? "Enabled" : "Disabled");
-        drawProperty(
-            "Depth Compare",
-            depthCompareName(pipelineKey.depthCompare));
-        drawProperty(
-            "Shader Feature",
-            pipelineKey.shaderFeatures == render::ShaderFeatureFlags::AlphaClip
-                ? "Alpha Clip"
-                : "None");
-        drawProperty(
-            "Alpha Clip",
-            renderState.alphaClipEnabled ? "Enabled" : "Disabled");
-        if (renderState.alphaClipEnabled)
-        {
-            drawProperty("Alpha Threshold", renderState.alphaClipThreshold);
-        }
-    }
-
-    if (!ImGui::CollapsingHeader(
-            "Properties",
-            ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        return output;
-    }
-
-    constexpr ImGuiTableFlags tableFlags =
-        ImGuiTableFlags_BordersInnerV |
-        ImGuiTableFlags_RowBg |
-        ImGuiTableFlags_SizingStretchProp;
-    if (!ImGui::BeginTable("##MaterialProperties", 3, tableFlags))
-    {
-        return output;
-    }
-
-    ImGui::TableSetupColumn(
-        "Property",
-        ImGuiTableColumnFlags_WidthStretch,
-        0.42f);
-    ImGui::TableSetupColumn(
-        "Value",
-        ImGuiTableColumnFlags_WidthStretch,
-        0.48f);
-    ImGui::TableSetupColumn(
-        "##Action",
-        ImGuiTableColumnFlags_WidthFixed,
-        54.0f);
-    ImGui::TableHeadersRow();
-
-    for (const asset::MaterialParameterDesc& parameter :
-         materialTemplate->parameters())
-    {
-        ImGui::PushID(parameter.name.c_str());
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted(parameter.name.c_str());
-        if (ImGui::IsItemHovered())
-        {
-            ImGui::SetTooltip(
-                "%s%s\nByte offset: %u",
-                materialValueTypeName(parameter.type),
-                parameter.required ? " (required)" : "",
-                parameter.byteOffset);
-        }
-        ImGui::TableSetColumnIndex(1);
-        drawMaterialParameterValue(parameter, material.parameterData());
-        ImGui::PopID();
-    }
-
-    const std::vector<asset::TextureAssetHandle>& textures = material.textures();
-    for (const asset::MaterialTextureSlotDesc& slot :
-         materialTemplate->textureSlots())
-    {
-        ImGui::PushID(slot.name.c_str());
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted(slot.name.c_str());
-        if (ImGui::IsItemHovered())
-        {
-            ImGui::SetTooltip(
-                "Texture%s\nSlot: %u\n"
-                "Image: set %u, binding %u\n"
-                "Sampler: set %u, binding %u",
-                slot.required ? " (required)" : "",
-                slot.slot,
-                slot.imageBinding.set,
-                slot.imageBinding.binding,
-                slot.samplerBinding.set,
-                slot.samplerBinding.binding);
-        }
-
-        const asset::TextureAssetHandle textureHandle =
-            slot.slot < textures.size()
-            ? textures[slot.slot]
-            : asset::TextureAssetHandle{};
-        ImGui::TableSetColumnIndex(1);
-        if (textureHandle && assets.contains(textureHandle))
-        {
-            const asset::TextureAsset& texture = assets.texture(textureHandle);
-            constexpr float thumbnailExtent = 36.0f;
-            drawTextureImage(
-                texturePreviews,
-                textureHandle,
-                texture,
-                thumbnailExtent,
-                thumbnailExtent);
-            ImGui::SameLine();
-            ImGui::TextUnformatted(
-                displayName(texture.name(), "Unnamed Texture"));
-            ImGui::TableSetColumnIndex(2);
-            if (ImGui::SmallButton("Inspect"))
-            {
-                navigation = InspectorTarget{textureHandle};
-            }
-        }
-        else
-        {
-            ImGui::TextDisabled("None");
-        }
-        ImGui::PopID();
-    }
-
-    ImGui::EndTable();
     return output;
 }
 
@@ -543,26 +467,27 @@ std::optional<InspectorTarget> MaterialInspector::drawMaterialTemplate(
 
     if (!assets.contains(target))
     {
-        ImGui::TextDisabled(
-            "MaterialTemplate selection is no longer valid");
+        ImGui::TextDisabled("MaterialTemplate selection is no longer valid");
         return std::nullopt;
     }
 
-    const asset::MaterialTemplateAsset& materialTemplate =
-        assets.materialTemplate(target);
-    ImGui::SeparatorText("Material Template");
-    drawProperty(
-        "Name",
-        displayName(materialTemplate.name(), "Unnamed Template"));
-    drawProperty(
-        "Parameters",
-        static_cast<uint32_t>(materialTemplate.parameters().size()));
-    drawProperty(
-        "Texture Slots",
-        static_cast<uint32_t>(materialTemplate.textureSlots().size()));
-    drawProperty(
-        "Shaders",
-        static_cast<uint32_t>(assets.shaderProgram(materialTemplate.program()).shaders().size()));
+    const asset::MaterialTemplateAsset& materialTemplate = assets.materialTemplate(target);
+    const char* name = displayName(materialTemplate.name(), "Unnamed Template");
+    static_cast<void>(drawInspectorHeader("TPL", ImVec4(0.74f, 0.64f, 0.88f, 1.0f), name, false));
+
+    if (editorSectionHeader("Layout Summary", true))
+    {
+        if (beginPropertyGrid("##MatTemplateGrid", 0.42f))
+        {
+            drawProperty("Name", name);
+            drawProperty("Parameters", static_cast<uint32_t>(materialTemplate.parameters().size()));
+            drawProperty("Texture Slots", static_cast<uint32_t>(materialTemplate.textureSlots().size()));
+            drawProperty("Shaders",
+                         static_cast<uint32_t>(
+                             assets.shaderProgram(materialTemplate.program()).shaders().size()));
+            endPropertyGrid();
+        }
+    }
     return std::nullopt;
 }
 

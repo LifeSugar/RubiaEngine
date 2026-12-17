@@ -1,5 +1,6 @@
 #include "inspectors/ModelInspector.hpp"
 
+#include "EditorTheme.hpp"
 #include "asset/AssetManager.hpp"
 #include "inspectors/InspectorWidgets.hpp"
 #include "scene/Scene.hpp"
@@ -10,13 +11,10 @@
 
 namespace rubia::editor
 {
-
 namespace
 {
 
-[[nodiscard]] glm::mat4 sceneNodeWorldTransform(
-    const scene::Scene& scene,
-    uint32_t nodeIndex)
+[[nodiscard]] glm::mat4 sceneNodeWorldTransform(const scene::Scene& scene, uint32_t nodeIndex)
 {
     const std::vector<scene::SceneNode>& nodes = scene.nodes();
     std::vector<uint32_t> ancestors;
@@ -28,9 +26,7 @@ namespace
     }
 
     glm::mat4 world(1.0f);
-    for (auto iterator = ancestors.rbegin();
-         iterator != ancestors.rend();
-         ++iterator)
+    for (auto iterator = ancestors.rbegin(); iterator != ancestors.rend(); ++iterator)
     {
         world *= nodes[*iterator].localTransform;
     }
@@ -52,24 +48,34 @@ std::optional<InspectorTarget> ModelInspector::drawModelAsset(
     }
 
     const asset::ModelAsset& model = assets.model(target);
-    ImGui::SeparatorText("Model Asset");
-    drawProperty("Name", displayName(model.name(), "Unnamed Model"));
-    drawProperty("Nodes", static_cast<uint32_t>(model.nodes().size()));
+    const char* name = displayName(model.name(), "Unnamed Model");
+    static_cast<void>(drawInspectorHeader("MODEL", ImVec4(0.56f, 0.74f, 0.94f, 1.0f), name, false));
 
-    ImGui::SeparatorText("Model Nodes");
-    for (uint32_t index = 0;
-         index < static_cast<uint32_t>(model.nodes().size());
-         ++index)
+    if (editorSectionHeader("Summary", true))
     {
-        ImGui::PushID(static_cast<int>(index));
-        const asset::ModelNode& node = model.nodes()[index];
-        if (ImGui::Selectable(displayName(node.name, "Unnamed ModelNode")))
+        if (beginPropertyGrid("##ModelSummary", 0.36f))
         {
-            ImGui::PopID();
-            return InspectorTarget{
-                ModelNodeTarget{target, index, std::nullopt}};
+            drawProperty("Name", name);
+            drawProperty("Nodes", static_cast<uint32_t>(model.nodes().size()));
+            endPropertyGrid();
         }
-        ImGui::PopID();
+    }
+
+    if (editorSectionHeader("Model Nodes", true))
+    {
+        for (uint32_t index = 0; index < static_cast<uint32_t>(model.nodes().size()); ++index)
+        {
+            ImGui::PushID(static_cast<int>(index));
+            const asset::ModelNode& node = model.nodes()[index];
+            editorIconInline(EditorIcon::Node);
+            ImGui::SameLine(0.0f, 4.0f);
+            if (ImGui::Selectable(displayName(node.name, "Unnamed ModelNode")))
+            {
+                ImGui::PopID();
+                return InspectorTarget{ModelNodeTarget{target, index, std::nullopt}};
+            }
+            ImGui::PopID();
+        }
     }
 
     return std::nullopt;
@@ -99,27 +105,30 @@ std::optional<InspectorTarget> ModelInspector::drawModelNode(
         return std::nullopt;
     }
 
-    ImGui::SeparatorText("Model Node");
-    drawProperty("Name", displayName(node.name, "Unnamed ModelNode"));
-    drawProperty("Node Index", target.nodeIndex);
-    drawProperty(
-        "Parent",
-        node.parent == asset::kInvalidModelNodeIndex ? "Model Root" : "ModelNode");
-    drawProperty(
-        "Mesh References",
-        static_cast<uint32_t>(node.meshes.size()));
+    const char* name = displayName(node.name, "Unnamed ModelNode");
+    static_cast<void>(drawInspectorHeader("M-NODE", ImVec4(0.56f, 0.74f, 0.94f, 1.0f), name, false));
+
+    if (editorSectionHeader("Summary", true))
+    {
+        if (beginPropertyGrid("##ModelNodeSummary", 0.38f))
+        {
+            drawProperty("Name", name);
+            drawProperty("Node Index", target.nodeIndex);
+            drawProperty("Parent", node.parent == asset::kInvalidModelNodeIndex ? "Model Root" : "ModelNode");
+            drawProperty("Mesh Refs", static_cast<uint32_t>(node.meshes.size()));
+            endPropertyGrid();
+        }
+    }
 
     glm::mat4 inspectedTransform = node.localTransform;
-    TransformPanel::Space transformSpace =
-        TransformPanel::Space::LocalToParent;
+    TransformPanel::Space transformSpace = TransformPanel::Space::LocalToParent;
     if (node.parent == asset::kInvalidModelNodeIndex)
     {
         transformSpace = TransformPanel::Space::World;
         if (target.sceneNodeIndex)
         {
-            inspectedTransform = sceneNodeWorldTransform(
-                scene,
-                *target.sceneNodeIndex) * node.localTransform;
+            inspectedTransform =
+                sceneNodeWorldTransform(scene, *target.sceneNodeIndex) * node.localTransform;
         }
     }
     transformPanel_.draw(inspectedTransform, transformSpace);
@@ -139,11 +148,20 @@ std::optional<InspectorTarget> ModelInspector::drawMeshAsset(
     }
 
     const asset::MeshAsset& mesh = assets.mesh(target);
-    ImGui::SeparatorText("Mesh Asset");
-    drawProperty("Name", displayName(mesh.name(), "Unnamed Mesh"));
-    drawProperty("Vertices", static_cast<uint32_t>(mesh.vertices().size()));
-    drawProperty("Indices", static_cast<uint32_t>(mesh.indices().size()));
-    drawProperty("Submeshes", static_cast<uint32_t>(mesh.submeshes().size()));
+    const char* name = displayName(mesh.name(), "Unnamed Mesh");
+    static_cast<void>(drawInspectorHeader("MESH", ImVec4(0.52f, 0.76f, 0.88f, 1.0f), name, false));
+
+    if (editorSectionHeader("Geometry", true))
+    {
+        if (beginPropertyGrid("##MeshSummary", 0.38f))
+        {
+            drawProperty("Name", name);
+            drawProperty("Vertices", static_cast<uint32_t>(mesh.vertices().size()));
+            drawProperty("Indices", static_cast<uint32_t>(mesh.indices().size()));
+            drawProperty("Submeshes", static_cast<uint32_t>(mesh.submeshes().size()));
+            endPropertyGrid();
+        }
+    }
     return std::nullopt;
 }
 
@@ -162,28 +180,35 @@ std::optional<InspectorTarget> ModelInspector::drawSubmesh(
 
     const asset::SubmeshData& submesh =
         assets.mesh(target.mesh).submeshes()[target.submeshIndex];
-    ImGui::SeparatorText("Submesh");
-    drawProperty("Submesh Index", target.submeshIndex);
-    drawProperty("Vertices", submesh.vertexCount);
-    drawProperty("Indices", submesh.indexCount);
+    const std::string title = "Submesh " + std::to_string(target.submeshIndex);
+    static_cast<void>(drawInspectorHeader("SUBMESH", ImVec4(0.52f, 0.76f, 0.88f, 1.0f), title.c_str(), false));
 
-    if (submesh.material && assets.contains(submesh.material))
+    std::optional<InspectorTarget> navigation;
+    if (editorSectionHeader("Range & Material", true))
     {
-        const asset::MaterialAsset& material = assets.material(submesh.material);
-        if (drawReference(
-                "Material",
-                displayName(material.name(), "Unnamed Material"),
-                0))
+        if (beginPropertyGrid("##SubmeshSummary", 0.38f))
         {
-            return InspectorTarget{submesh.material};
+            drawProperty("Submesh Index", target.submeshIndex);
+            drawProperty("Vertices", submesh.vertexCount);
+            drawProperty("Indices", submesh.indexCount);
+
+            if (submesh.material && assets.contains(submesh.material))
+            {
+                const asset::MaterialAsset& material = assets.material(submesh.material);
+                if (drawReference("Material", displayName(material.name(), "Unnamed Material"), 0))
+                {
+                    navigation = InspectorTarget{submesh.material};
+                }
+            }
+            else
+            {
+                drawProperty("Material", "None");
+            }
+            endPropertyGrid();
         }
     }
-    else
-    {
-        drawProperty("Material", "None");
-    }
 
-    return std::nullopt;
+    return navigation;
 }
 
 } // namespace rubia::editor

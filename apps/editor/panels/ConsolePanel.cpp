@@ -1,13 +1,43 @@
-#include "EditorTheme.hpp"
 #include "panels/ConsolePanel.hpp"
+
+#include "EditorTheme.hpp"
 
 #include <imgui.h>
 
-#include <iostream>
+#include <algorithm>
 #include <cstring>
+#include <iostream>
+#include <string_view>
 
 namespace rubia::editor
 {
+namespace
+{
+
+ImVec4 colorForLogLine(std::string_view line)
+{
+    if (line.find("error") != std::string_view::npos ||
+        line.find("Error") != std::string_view::npos ||
+        line.find("failed") != std::string_view::npos ||
+        line.find("Failed") != std::string_view::npos)
+    {
+        return ImVec4(0.92f, 0.42f, 0.44f, 1.0f);
+    }
+    if (line.find("warning") != std::string_view::npos ||
+        line.find("Warning") != std::string_view::npos)
+    {
+        return ImVec4(0.90f, 0.72f, 0.34f, 1.0f);
+    }
+    if (line.find("[OK]") != std::string_view::npos ||
+        line.find("ready") != std::string_view::npos ||
+        line.find("Ready") != std::string_view::npos)
+    {
+        return ImVec4(0.45f, 0.80f, 0.56f, 1.0f);
+    }
+    return ImGui::GetStyleColorVec4(ImGuiCol_Text);
+}
+
+} // namespace
 
 void ConsoleLogBuffer::append(const char* text, std::size_t size)
 {
@@ -19,9 +49,7 @@ void ConsoleLogBuffer::append(const char* text, std::size_t size)
     const std::lock_guard<std::mutex> lock(mutex_);
     if (size >= kMaximumCharacters)
     {
-        text_.assign(
-            text + (size - kMaximumCharacters),
-            kMaximumCharacters);
+        text_.assign(text + (size - kMaximumCharacters), kMaximumCharacters);
     }
     else
     {
@@ -52,13 +80,11 @@ std::string ConsoleLogBuffer::snapshot(uint64_t& revision) const
 ConsoleTeeStreamBuffer::ConsoleTeeStreamBuffer(
     std::streambuf* destination,
     ConsoleLogBuffer& log) noexcept
-    : destination_(destination),
-      log_(&log)
+    : destination_(destination), log_(&log)
 {
 }
 
-ConsoleTeeStreamBuffer::int_type ConsoleTeeStreamBuffer::overflow(
-    int_type value)
+ConsoleTeeStreamBuffer::int_type ConsoleTeeStreamBuffer::overflow(int_type value)
 {
     if (traits_type::eq_int_type(value, traits_type::eof()))
     {
@@ -70,9 +96,7 @@ ConsoleTeeStreamBuffer::int_type ConsoleTeeStreamBuffer::overflow(
     return destination_->sputc(character);
 }
 
-std::streamsize ConsoleTeeStreamBuffer::xsputn(
-    const char* text,
-    std::streamsize size)
+std::streamsize ConsoleTeeStreamBuffer::xsputn(const char* text, std::streamsize size)
 {
     if (size <= 0)
     {
@@ -117,12 +141,18 @@ void ConsolePanel::draw(bool* open)
         return;
     }
 
+    // Compact single-row toolbar: Clear | Auto-scroll | Filter
     if (editorButton("Clear"))
     {
         log_.clear();
     }
     ImGui::SameLine();
     ImGui::Checkbox("Auto-scroll", &autoScroll_);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x));
+    ImGui::InputTextWithHint("##ConsoleFilter", "Filter output...", filter_.data(), filter_.size());
+    const ImGuiTextFilter filter(filter_.data());
+
     ImGui::Separator();
 
     uint64_t revision = 0;
@@ -134,30 +164,47 @@ void ConsolePanel::draw(bool* open)
         cachedRevision_ = revision;
     }
 
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 4.0f));
     ImGui::BeginChild(
         "##ConsoleLog",
         ImVec2(0.0f, 0.0f),
         ImGuiChildFlags_AlwaysUseWindowPadding,
         ImGuiWindowFlags_HorizontalScrollbar);
-    ImFont* logFont = ImGui::GetIO().FontDefault;
-    for (ImFont* font : ImGui::GetIO().Fonts->Fonts)
-        if (std::strcmp(font->GetDebugName(), "Rubia Console") == 0) logFont = font;
-    ImGui::PushFont(logFont, 0.0f);
+    ImGui::PopStyleVar();
+
+    ImGui::PushFont(editorFontMono(), 0.0f);
     if (cachedText_.empty())
     {
         ImGui::TextDisabled("No log messages");
     }
     else
     {
-        ImGui::TextUnformatted(
-            cachedText_.data(),
-            cachedText_.data() + cachedText_.size());
+        const char* cursor = cachedText_.data();
+        const char* const end = cursor + cachedText_.size();
+        while (cursor < end)
+        {
+            const char* lineEnd = static_cast<const char*>(std::memchr(cursor, '\n', static_cast<std::size_t>(end - cursor)));
+            if (!lineEnd)
+            {
+                lineEnd = end;
+            }
+            if (!filter.IsActive() || filter.PassFilter(cursor, lineEnd))
+            {
+                const std::string_view view(cursor, static_cast<std::size_t>(lineEnd - cursor));
+                ImGui::PushStyleColor(ImGuiCol_Text, colorForLogLine(view));
+                ImGui::TextUnformatted(cursor, lineEnd);
+                ImGui::PopStyleColor();
+            }
+            cursor = lineEnd < end ? lineEnd + 1 : end;
+        }
     }
     ImGui::PopFont();
+
     if (changed && autoScroll_)
     {
         ImGui::SetScrollHereY(1.0f);
     }
+
     ImGui::EndChild();
     ImGui::End();
 }
