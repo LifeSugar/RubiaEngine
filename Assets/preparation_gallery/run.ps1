@@ -1,5 +1,5 @@
 $galleryRepo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$galleryExecutable = Join-Path $galleryRepo 'build/debug-vs/apps/editor/Debug/VulkanApp.exe'
+$galleryExecutable = Join-Path $galleryRepo 'build/debug-vs/bin/VulkanApp.exe'
 if (-not (Test-Path -LiteralPath $galleryExecutable)) {
     throw 'Build the debug-vs preset before opening the preparation gallery.'
 }

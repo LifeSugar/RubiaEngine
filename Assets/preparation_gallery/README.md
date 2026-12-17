@@ -16,7 +16,7 @@ bash Assets/preparation_gallery/run.sh
 ```
 
 脚本先编译最新代码，编译成功后打开交互展厅。自动回归可在
-`build/debug/tests` 下执行 `./RubiaIntegrationTests --preparation-gallery-test`。
+`build/debug/bin/tests` 下执行 `./RubiaIntegrationTests --preparation-gallery-test`。
 
 Windows：
 
@@ -35,7 +35,7 @@ Windows：
 ctest --test-dir build/debug-vs -C Debug -R preparation-gallery-test --output-on-failure
 ```
 
-也可在 `build/debug-vs/tests/Debug` 下运行 `./RubiaIntegrationTests.exe --preparation-gallery-test`。
+也可在 `build/debug-vs/bin/tests` 下运行 `./RubiaIntegrationTests.exe --preparation-gallery-test`。
 GPU 测试注册需要 `RUBIA_ENABLE_GPU_TESTS=ON`。
 
 ## 展台矩阵

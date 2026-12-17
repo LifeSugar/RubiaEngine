@@ -11,6 +11,38 @@ if(RUBIA_BUILD_APPS AND (NOT RUBIA_BUILD_VULKAN OR NOT RUBIA_BUILD_IMPORTERS))
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+# Keep build artifacts flat and easy to find:
+#   <build>/bin/        - main application, runtime DLLs, assets
+#   <build>/bin/tests/  - unit/integration/GPU test executables
+#   <build>/lib/        - static libraries
+function(rubia_set_output_dirs runtime_dir library_dir archive_dir)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}" PARENT_SCOPE)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${library_dir}" PARENT_SCOPE)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${archive_dir}" PARENT_SCOPE)
+    if(CMAKE_CONFIGURATION_TYPES)
+        string(TOUPPER "${CMAKE_BUILD_TYPE}" default_cfg_upper)
+        foreach(cfg IN LISTS CMAKE_CONFIGURATION_TYPES)
+            string(TOUPPER "${cfg}" cfg_upper)
+            if(default_cfg_upper AND cfg_upper STREQUAL default_cfg_upper)
+                set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${cfg_upper} "${runtime_dir}" PARENT_SCOPE)
+                set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${cfg_upper} "${library_dir}" PARENT_SCOPE)
+                set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${cfg_upper} "${archive_dir}" PARENT_SCOPE)
+            else()
+                set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${cfg_upper} "${runtime_dir}/${cfg}" PARENT_SCOPE)
+                set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${cfg_upper} "${library_dir}/${cfg}" PARENT_SCOPE)
+                set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${cfg_upper} "${archive_dir}/${cfg}" PARENT_SCOPE)
+            endif()
+        endforeach()
+    endif()
+endfunction()
+
+rubia_set_output_dirs(
+    "${CMAKE_BINARY_DIR}/bin"
+    "${CMAKE_BINARY_DIR}/bin"
+    "${CMAKE_BINARY_DIR}/lib"
+)
+
 include(Dependencies)
 include(CTest)
 

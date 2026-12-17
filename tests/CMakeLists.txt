@@ -2,6 +2,29 @@ if(NOT BUILD_TESTING)
     return()
 endif()
 
+rubia_set_output_dirs(
+    "${CMAKE_BINARY_DIR}/bin/tests"
+    "${CMAKE_BINARY_DIR}/bin/tests"
+    "${CMAKE_BINARY_DIR}/lib"
+)
+
+if(WIN32 AND RUBIA_BUILD_IMPORTERS)
+    if(CMAKE_CONFIGURATION_TYPES AND CMAKE_BUILD_TYPE)
+        set(_test_runtime_dir "$<IF:$<CONFIG:${CMAKE_BUILD_TYPE}>,${CMAKE_BINARY_DIR}/bin/tests,${CMAKE_BINARY_DIR}/bin/tests/$<CONFIG>>")
+    elseif(CMAKE_CONFIGURATION_TYPES)
+        set(_test_runtime_dir "${CMAKE_BINARY_DIR}/bin/tests/$<CONFIG>")
+    else()
+        set(_test_runtime_dir "${CMAKE_BINARY_DIR}/bin/tests")
+    endif()
+    add_custom_target(rubia_test_runtime_deps
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${_test_runtime_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Slang::Compiler>" "${_test_runtime_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:KTX::ktx>" "${_test_runtime_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:zstd::libzstd_shared>" "${_test_runtime_dir}"
+        COMMENT "Staging test runtime DLLs"
+    )
+endif()
+
 option(RUBIA_ENABLE_GPU_TESTS "Register hidden-window Vulkan smoke tests" OFF)
 if(RUBIA_ENABLE_GPU_TESTS AND NOT RUBIA_BUILD_APPS)
     message(FATAL_ERROR "GPU smoke tests require RUBIA_BUILD_APPS")
@@ -29,6 +52,7 @@ if(RUBIA_BUILD_APPS)
             rubia_project_options
         PRIVATE
             Rubia::VulkanApplicationBackend
+            glfw
             imgui
             KTX::ktx
     )
@@ -40,20 +64,16 @@ if(RUBIA_BUILD_APPS)
     add_custom_command(TARGET RubiaIntegrationTests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:RubiaIntegrationTests>/assets")
-    if(WIN32)
-        add_custom_command(TARGET RubiaIntegrationTests POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Slang::Compiler>" "$<TARGET_FILE_DIR:RubiaIntegrationTests>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:KTX::ktx>" "$<TARGET_FILE_DIR:RubiaIntegrationTests>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:zstd::libzstd_shared>" "$<TARGET_FILE_DIR:RubiaIntegrationTests>")
+    if(TARGET rubia_test_runtime_deps)
+        add_dependencies(RubiaIntegrationTests rubia_test_runtime_deps)
     endif()
 endif()
 
 if(RUBIA_BUILD_IMPORTERS)
     add_executable(shader_compiler_tests unit/ShaderCompilerTests.cpp)
     target_link_libraries(shader_compiler_tests PRIVATE Rubia::Importers)
-    if(WIN32)
-        add_custom_command(TARGET shader_compiler_tests POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Slang::Compiler>" "$<TARGET_FILE_DIR:shader_compiler_tests>")
+    if(TARGET rubia_test_runtime_deps)
+        add_dependencies(shader_compiler_tests rubia_test_runtime_deps)
     endif()
     target_compile_definitions(shader_compiler_tests PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME shader-compiler-test COMMAND shader_compiler_tests)
@@ -94,17 +114,14 @@ if(RUBIA_BUILD_APPS)
     target_link_libraries(app_backend_tests PRIVATE Rubia::AppRuntime glfw)
     add_test(NAME app-backend-test COMMAND app_backend_tests)
     set_tests_properties(app-backend-test PROPERTIES TIMEOUT 30)
-    if(WIN32)
-        add_custom_command(TARGET app_backend_tests POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Slang::Compiler>" "$<TARGET_FILE_DIR:app_backend_tests>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:KTX::ktx>" "$<TARGET_FILE_DIR:app_backend_tests>")
+    if(TARGET rubia_test_runtime_deps)
+        add_dependencies(app_backend_tests rubia_test_runtime_deps)
     endif()
     add_executable(gui_layer_tests unit/GuiLayerTests.cpp)
     target_link_libraries(gui_layer_tests PRIVATE Rubia::EditorGui)
     add_test(NAME gui-layer-test COMMAND gui_layer_tests)
-    if(WIN32)
-        add_custom_command(TARGET gui_layer_tests POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Slang::Compiler>" "$<TARGET_FILE_DIR:gui_layer_tests>")
+    if(TARGET rubia_test_runtime_deps)
+        add_dependencies(gui_layer_tests rubia_test_runtime_deps)
     endif()
     add_executable(editor_theme_tests unit/EditorThemeTests.cpp)
     target_link_libraries(editor_theme_tests PRIVATE Rubia::EditorCore Rubia::ImGuiCore)
@@ -117,7 +134,7 @@ if(RUBIA_BUILD_APPS)
     )
     if(RUBIA_ENABLE_GPU_TESTS)
         add_executable(vulkan_presentation_tests vulkan/VulkanPresentationTests.cpp)
-        target_link_libraries(vulkan_presentation_tests PRIVATE Rubia::RendererVulkan)
+        target_link_libraries(vulkan_presentation_tests PRIVATE Rubia::RendererVulkan glfw)
         add_test(NAME vulkan-presentation-test COMMAND vulkan_presentation_tests)
         set_tests_properties(vulkan-presentation-test PROPERTIES
             FAIL_REGULAR_EXPRESSION "validation layer [(]error[)]|Validation Error"

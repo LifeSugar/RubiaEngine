@@ -23,7 +23,7 @@ Vulkan 设备和 Debug 构建使用的 validation layer。测试名称与原有 
 直接运行集成测试时，以测试程序所在目录为工作目录，例如：
 
 ```powershell
-Push-Location build/debug-vs/tests/Debug
+Push-Location build/debug-vs/bin/tests
 ./RubiaIntegrationTests.exe --preparation-gallery-test
 Pop-Location
 ```
