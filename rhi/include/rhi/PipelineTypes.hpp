@@ -154,12 +154,20 @@ struct ColorBlendDesc
 
 struct Viewport
 {
-    float x = 0, y = 0, width = 1, height = 1, minDepth = 0, maxDepth = 1;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 1.0f;
+    float height = 1.0f;
+    float minDepth = 0.0f;
+    float maxDepth = 1.0f;
 };
+
 struct Rect
 {
-    int32_t x = 0, y = 0;
-    uint32_t width = 1, height = 1;
+    int32_t x = 0;
+    int32_t y = 0;
+    uint32_t width = 1;
+    uint32_t height = 1;
 };
 
 } // namespace rubia::rhi

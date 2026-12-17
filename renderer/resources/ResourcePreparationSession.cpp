@@ -1,25 +1,33 @@
 #include "resources/ResourcePreparationSession.hpp"
+
 #include <stdexcept>
 #include <type_traits>
 
 namespace rubia::render
 {
-ResourcePreparationSession::ResourcePreparationSession(ResourcePreparationHost &renderer,
-                                                       RenderAssetStore &cache)
+
+ResourcePreparationSession::ResourcePreparationSession(ResourcePreparationHost& renderer,
+                                                       RenderAssetStore& cache)
     : renderer_(renderer), cache_(cache)
 {
 }
-ResourcePreparationSession::~ResourcePreparationSession() { cancelAll(); }
-render::ResourcePreparationResult
-ResourcePreparationSession::prepare(render::ResourceAssetSnapshot source)
+
+ResourcePreparationSession::~ResourcePreparationSession()
+{
+    cancelAll();
+}
+
+ResourcePreparationResult ResourcePreparationSession::prepare(ResourceAssetSnapshot source)
 {
     if (!renderer_.canPrepareResources())
     {
-        return {ResourcePreparationCode::InvalidRequest,
-                {},
-                "resource preparation requires presentation and no scene preparation"};
+        return {
+            ResourcePreparationCode::InvalidRequest,
+            {},
+            "resource preparation requires presentation and no scene preparation"};
     }
-    auto &service = renderer_.resourcePreparationService();
+
+    auto& service = renderer_.resourcePreparationService();
     auto result = std::visit(
         [&](auto value)
         {
@@ -40,8 +48,7 @@ ResourcePreparationSession::prepare(render::ResourceAssetSnapshot source)
             {
                 return service.prepareShaderProgram(cache_, std::move(value));
             }
-            else if constexpr (std::is_same_v<T,
-                                              asset::AssetSnapshot<asset::MaterialTemplateAsset>>)
+            else if constexpr (std::is_same_v<T, asset::AssetSnapshot<asset::MaterialTemplateAsset>>)
             {
                 return service.prepareMaterialTemplate(cache_, std::move(value));
             }
@@ -51,6 +58,7 @@ ResourcePreparationSession::prepare(render::ResourceAssetSnapshot source)
             }
         },
         std::move(source));
+
     if (result.accepted())
     {
         try
@@ -59,47 +67,55 @@ ResourcePreparationSession::prepare(render::ResourceAssetSnapshot source)
         }
         catch (...)
         {
-            renderer_.resourcePreparationService().cancel(result.ticket);
-            renderer_.resourcePreparationService().release(result.ticket);
+            service.cancel(result.ticket);
+            service.release(result.ticket);
             throw;
         }
     }
+
     return result;
 }
+
 void ResourcePreparationSession::setPublicationTransaction(
-    render::ResourcePreparationTicket ticket,
-    std::shared_ptr<render::ResourcePublicationTransaction> publication)
+    ResourcePreparationTicket ticket,
+    std::shared_ptr<ResourcePublicationTransaction> publication)
 {
     checkTicket(ticket);
-    renderer_.resourcePreparationService().setPublicationTransaction(ticket,
-                                                                     std::move(publication));
+    renderer_.resourcePreparationService().setPublicationTransaction(
+        ticket,
+        std::move(publication));
 }
-void ResourcePreparationSession::checkTicket(render::ResourcePreparationTicket ticket) const
+
+void ResourcePreparationSession::checkTicket(ResourcePreparationTicket ticket) const
 {
     if (tickets_.find(ticket.value) == tickets_.end())
     {
         throw std::out_of_range("ticket does not belong to this resource preparation session");
     }
 }
-render::ResourcePreparationStatus
-ResourcePreparationSession::status(render::ResourcePreparationTicket ticket) const
+
+ResourcePreparationStatus ResourcePreparationSession::status(
+    ResourcePreparationTicket ticket) const
 {
     checkTicket(ticket);
     return renderer_.resourcePreparationService().status(ticket);
 }
-void ResourcePreparationSession::cancel(render::ResourcePreparationTicket ticket)
+
+void ResourcePreparationSession::cancel(ResourcePreparationTicket ticket)
 {
     checkTicket(ticket);
     renderer_.resourcePreparationService().cancel(ticket);
 }
-void ResourcePreparationSession::release(render::ResourcePreparationTicket ticket)
+
+void ResourcePreparationSession::release(ResourcePreparationTicket ticket)
 {
     checkTicket(ticket);
     renderer_.resourcePreparationService().release(ticket);
     tickets_.erase(ticket.value);
 }
-render::PipelinePreparationResult ResourcePreparationSession::prewarmPipelines(
-    const std::vector<asset::MaterialAssetHandle> &materials)
+
+PipelinePreparationResult ResourcePreparationSession::prewarmPipelines(
+    const std::vector<asset::MaterialAssetHandle>& materials)
 {
     auto result = renderer_.prewarmScenePipelines(cache_, materials);
     if (result.accepted())
@@ -117,28 +133,35 @@ render::PipelinePreparationResult ResourcePreparationSession::prewarmPipelines(
     }
     return result;
 }
-void ResourcePreparationSession::checkPipelineTicket(render::PipelinePreparationTicket ticket) const
+
+void ResourcePreparationSession::checkPipelineTicket(PipelinePreparationTicket ticket) const
 {
-    if (!pipelineTickets_.count(ticket.value))
+    if (pipelineTickets_.count(ticket.value) == 0)
+    {
         throw std::out_of_range("pipeline ticket does not belong to this session");
+    }
 }
-render::PipelinePreparationStatus
-ResourcePreparationSession::pipelineStatus(render::PipelinePreparationTicket ticket) const
+
+PipelinePreparationStatus ResourcePreparationSession::pipelineStatus(
+    PipelinePreparationTicket ticket) const
 {
     checkPipelineTicket(ticket);
     return renderer_.pipelinePreparationStatus(ticket);
 }
-void ResourcePreparationSession::cancelPipelines(render::PipelinePreparationTicket ticket)
+
+void ResourcePreparationSession::cancelPipelines(PipelinePreparationTicket ticket)
 {
     checkPipelineTicket(ticket);
     renderer_.cancelPipelinePreparation(ticket);
 }
-void ResourcePreparationSession::releasePipelines(render::PipelinePreparationTicket ticket)
+
+void ResourcePreparationSession::releasePipelines(PipelinePreparationTicket ticket)
 {
     checkPipelineTicket(ticket);
     renderer_.releasePipelinePreparation(ticket);
     pipelineTickets_.erase(ticket.value);
 }
+
 void ResourcePreparationSession::cancelAll() noexcept
 {
     for (auto id : tickets_)
@@ -153,6 +176,7 @@ void ResourcePreparationSession::cancelAll() noexcept
         }
     }
     tickets_.clear();
+
     for (auto id : pipelineTickets_)
     {
         try
@@ -166,5 +190,10 @@ void ResourcePreparationSession::cancelAll() noexcept
     }
     pipelineTickets_.clear();
 }
-void ResourcePreparationSession::advance() { renderer_.advanceResourcePreparation(); }
+
+void ResourcePreparationSession::advance()
+{
+    renderer_.advanceResourcePreparation();
+}
+
 } // namespace rubia::render
