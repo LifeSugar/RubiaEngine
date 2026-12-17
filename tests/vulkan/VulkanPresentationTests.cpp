@@ -2,7 +2,9 @@
 #include "vulkan/VulkanPresentation.hpp"
 #include "vulkan/VulkanResourceDevice.hpp"
 #include "vulkan/VulkanContext.hpp"
-#include "vulkan/Window.hpp"
+#include "glfw/Window.hpp"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include <iostream>
 #include <stdexcept>
 
@@ -28,7 +30,7 @@ int main()
 {
     try
     {
-        rhi::vulkan::Window window({320, 240, "Presentation contract test", false});
+        platform::glfw::Window window({320, 240, "Presentation contract test", false});
         rhi::vulkan::VulkanContext::CreateInfo info;
         info.enableValidationLayers = true;
         rhi::vulkan::VulkanContext context(window, info);

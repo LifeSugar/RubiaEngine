@@ -1,8 +1,8 @@
-#include "vulkan/RetiredResources.hpp"
+#include "resources/RetirementBatch.hpp"
 #include "VulkanUploadTests.hpp"
 #include "vulkan/Fence.hpp"
-#include "vulkan/RenderAssetCache.hpp"
-#include "vulkan/VulkanResourcePreparation.hpp"
+#include "resources/RenderAssetStore.hpp"
+#include "resources/ResourcePreparationService.hpp"
 #include "vulkan/VulkanUploadService.hpp"
 #include "vulkan/VulkanResourceDevice.hpp"
 #include <atomic>
@@ -17,6 +17,7 @@
 namespace rubia::test
 {
 using namespace rhi::vulkan;
+using namespace render;
 namespace
 {
 void require(bool value, const char* message)
@@ -312,7 +313,7 @@ std::shared_ptr<asset::MeshAsset> preparationMesh()
 }
 // Pump CPU creation separately from transfer execution, so tests can still observe
 // admission, partial upload, and publication as distinct boundaries.
-void waitPreparation(VulkanResourcePreparation& preparation, ResourcePreparationTicket ticket,
+void waitPreparation(ResourcePreparationService& preparation, ResourcePreparationTicket ticket,
                      VulkanUploadService* uploads = nullptr, bool untilUpload = false)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
@@ -380,10 +381,12 @@ void runRhiResourceAdapterTests(const Device& device)
 
 void runMeshPreparationTests(const Device& device)
 {
+    VulkanResourceDevice resourceDevice(device);
     VulkanUploadService uploads(device);
-    RenderAssetCache cache;
-    RetiredResources preparationRetired;
-    VulkanResourcePreparation preparation(device, uploads, preparationRetired);
+    VulkanUploadAdapter uploadAdapter(uploads);
+    RenderAssetStore cache;
+    RetirementBatch preparationRetired;
+    ResourcePreparationService preparation(resourceDevice, uploadAdapter, preparationRetired);
     const auto domain = std::make_shared<asset::AssetDomainTag>();
     const asset::MeshAssetHandle meshHandle{0, 1};
     auto source = preparationMesh();
@@ -544,7 +547,7 @@ public:
         ++probe_.built;
         return {};
     }
-    void publish(RetiredResources&) override
+    void publish(RetirementBatch&) override
     {
         probe_.publishedThread = std::this_thread::get_id();
         if (probe_.failPublish)
@@ -579,10 +582,12 @@ void runNoUploadPreparationTests(const Device& device)
     auto pending = request(destination(device), bytes);
     const auto occupied = uploads.tryEnqueue(pending);
     require(occupied.accepted(), "no-upload test could not occupy service capacity");
-    RenderAssetCache cache;
+    VulkanResourceDevice resourceDevice(device);
+    VulkanUploadAdapter uploadAdapter(uploads);
+    RenderAssetStore cache;
     PreparationProbe ready, cancelled, failed, retry, rejected, createFailed, blocked, fresh, queued;
-    RetiredResources preparationRetired;
-    VulkanResourcePreparation preparation(device, uploads, preparationRetired, {}, 2);
+    RetirementBatch preparationRetired;
+    ResourcePreparationService preparation(resourceDevice, uploadAdapter, preparationRetired, {}, 2);
     const auto domain = std::make_shared<asset::AssetDomainTag>();
     const auto enqueue = [&](uint32_t index, PreparationProbe& probe)
     {
@@ -697,7 +702,7 @@ void runNoUploadPreparationTests(const Device& device)
     PreparationProbe shutdownProbe;
     shutdownProbe.gate = std::make_shared<CreationGate>();
     {
-        auto shutdown = std::make_unique<VulkanResourcePreparation>(device, uploads, preparationRetired);
+        auto shutdown = std::make_unique<ResourcePreparationService>(resourceDevice, uploadAdapter, preparationRetired);
         GateRelease releaseShutdown{shutdownProbe.gate};
         const auto request = shutdown->prepare({&cache, asset::MeshAssetHandle{2, 1}, 1, domain},
                                                std::make_unique<NoUploadPreparation>(shutdownProbe));
@@ -725,11 +730,13 @@ void runNoUploadPreparationTests(const Device& device)
 void runVersionedPreparationTests(const Device& device)
 {
     // One transfer record proves that duplicate preparations do not enqueue a second upload.
+    VulkanResourceDevice resourceDevice(device);
     VulkanUploadService uploads(device, {1024, 2048, 1});
-    RenderAssetCache cache;
+    VulkanUploadAdapter uploadAdapter(uploads);
+    RenderAssetStore cache;
     PreparationProbe failed;
-    RetiredResources preparationRetired;
-    VulkanResourcePreparation preparation(device, uploads, preparationRetired, {}, 2);
+    RetirementBatch preparationRetired;
+    ResourcePreparationService preparation(resourceDevice, uploadAdapter, preparationRetired, {}, 2);
     asset::AssetManager assets;
     asset::TextureAsset::CreateInfo info;
     info.width = info.height = 2;
@@ -841,8 +848,9 @@ void runVersionedPreparationTests(const Device& device)
 
     // A second service with room for concurrent versions exercises supersession in flight.
     VulkanUploadService concurrent(device);
-    RetiredResources updatesRetired;
-    VulkanResourcePreparation updates(device, concurrent, updatesRetired);
+    VulkanUploadAdapter concurrentAdapter(concurrent);
+    RetirementBatch updatesRetired;
+    ResourcePreparationService updates(resourceDevice, concurrentAdapter, updatesRetired);
     static_cast<void>(assets.replaceTexture(handle, asset::TextureAsset(info)));
     const auto v4 = assets.snapshot(handle);
     a = updates.prepareTexture(cache, v4);
@@ -903,8 +911,10 @@ void runPreparationLifetimeTests(const Device& device)
     // publish abandoned textures, or free resources that the GPU still uses.
     for (const bool submitted : {false, true})
     {
+        VulkanResourceDevice resourceDevice(device);
         VulkanUploadService uploads(device, {1024, 2048, 2});
-        RenderAssetCache cache;
+        VulkanUploadAdapter uploadAdapter(uploads);
+        RenderAssetStore cache;
         auto bytes = std::make_shared<std::vector<std::byte>>(16, std::byte{0x31});
         auto survivorRequest = request(destination(device), bytes);
         const auto survivor = uploads.tryEnqueue(survivorRequest);
@@ -913,8 +923,8 @@ void runPreparationLifetimeTests(const Device& device)
         const asset::TextureAssetHandle handle{0, 1};
         std::weak_ptr<asset::TextureAsset> weakSource;
         {
-            RetiredResources preparationRetired;
-            VulkanResourcePreparation preparation(device, uploads, preparationRetired);
+            RetirementBatch preparationRetired;
+            ResourcePreparationService preparation(resourceDevice, uploadAdapter, preparationRetired);
             asset::TextureAsset::CreateInfo info;
             info.width = info.height = 2;
             info.format = asset::TextureFormat::RGBA8UNorm;

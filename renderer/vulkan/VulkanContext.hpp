@@ -11,8 +11,6 @@ namespace rubia::platform::glfw { class Window; }
 namespace rubia::rhi::vulkan
 {
 
-class Window;
-
 /// Owns the Vulkan instance, surface, device, and optional debug messenger.
 class VulkanContext final
 {
@@ -43,7 +41,7 @@ public:
     /// Creates an empty Vulkan context.
     VulkanContext() = default;
     /// Creates a Vulkan context for the supplied window.
-    VulkanContext(const Window& window, const CreateInfo& createInfo);
+    VulkanContext(const platform::glfw::Window& window, const CreateInfo& createInfo);
     /// Releases the device, surface, debug messenger, and instance.
     ~VulkanContext();
 
@@ -56,7 +54,6 @@ public:
     VulkanContext& operator=(VulkanContext&& other) noexcept;
 
     /// Creates or replaces all context-level Vulkan resources.
-    void create(const Window& window, const CreateInfo& createInfo);
     void create(const platform::glfw::Window& window, const CreateInfo& createInfo);
     /// Releases all owned Vulkan resources.
     void reset() noexcept;

@@ -23,8 +23,8 @@
 #include "pipeline/PipelinePreparation.hpp"
 #include "vulkan/RenderPass.hpp"
 #include "vulkan/RenderTarget.hpp"
-#include "vulkan/ResourcePreparationTypes.hpp"
-#include "vulkan/RetiredResources.hpp"
+#include "render/ResourcePreparationTypes.hpp"
+#include "resources/RetirementBatch.hpp"
 #include "vulkan/VulkanUploadService.hpp"
 
 #include <cstdint>
@@ -120,26 +120,26 @@ public:
     // Versioned asset/dependency preparation; call before recording frame commands. Cache
     // must outlive the ticket and all published GPU uses. Replaced owners and
     // texture binding versions retire via frame fences.
-    ResourcePreparationResult prepareTexture(render::RenderAssetStore& cache,
-                                             asset::AssetSnapshot<asset::TextureAsset> source);
-    ResourcePreparationResult prepareMesh(render::RenderAssetStore& cache,
-                                          asset::AssetSnapshot<asset::MeshAsset> source);
-    ResourcePreparationResult prepareShader(render::RenderAssetStore& cache,
-                                            asset::AssetSnapshot<asset::ShaderAsset> source);
-    ResourcePreparationResult prepareShaderProgram(
+    render::ResourcePreparationResult prepareTexture(render::RenderAssetStore& cache,
+                                                     asset::AssetSnapshot<asset::TextureAsset> source);
+    render::ResourcePreparationResult prepareMesh(render::RenderAssetStore& cache,
+                                                  asset::AssetSnapshot<asset::MeshAsset> source);
+    render::ResourcePreparationResult prepareShader(render::RenderAssetStore& cache,
+                                                    asset::AssetSnapshot<asset::ShaderAsset> source);
+    render::ResourcePreparationResult prepareShaderProgram(
         render::RenderAssetStore& cache, asset::AssetSnapshot<asset::ShaderProgramAsset> source);
-    ResourcePreparationResult prepareMaterialTemplate(
+    render::ResourcePreparationResult prepareMaterialTemplate(
         render::RenderAssetStore& cache, asset::AssetSnapshot<asset::MaterialTemplateAsset> source);
-    ResourcePreparationResult prepareMaterial(render::RenderAssetStore& cache,
-                                              asset::AssetSnapshot<asset::MaterialAsset> source);
+    render::ResourcePreparationResult prepareMaterial(render::RenderAssetStore& cache,
+                                                      asset::AssetSnapshot<asset::MaterialAsset> source);
 
     // Attach an exclusive main-thread transaction before creation is dispatched.
     // Its final commit brackets ordinary asynchronous preparation publication.
-    void setResourcePublicationTransaction(ResourcePreparationTicket,
+    void setResourcePublicationTransaction(render::ResourcePreparationTicket,
         std::shared_ptr<render::ResourcePublicationTransaction>);
-    ResourcePreparationStatus resourcePreparationStatus(ResourcePreparationTicket ticket) const;
-    void cancelResourcePreparation(ResourcePreparationTicket ticket);
-    void releaseResourcePreparation(ResourcePreparationTicket ticket);
+    render::ResourcePreparationStatus resourcePreparationStatus(render::ResourcePreparationTicket ticket) const;
+    void cancelResourcePreparation(render::ResourcePreparationTicket ticket);
+    void releaseResourcePreparation(render::ResourcePreparationTicket ticket);
 
     [[nodiscard]] render::ScenePreparationStatus scenePreparationStatus() const;
     /// Publishes ready GPU resources; caller then publishes matching CPU content.

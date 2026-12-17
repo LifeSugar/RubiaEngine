@@ -297,14 +297,14 @@ void AppSmokeTests::runStartupTest()
                 if (!result.accepted())
                     throw std::runtime_error("retirement probe preparation rejected");
                 const auto creationDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-                while (!rhi::vulkan::resourcePreparationFinished(vulkanBackend(app).renderer().resourcePreparationStatus(result.ticket).state) &&
+                while (!render::resourcePreparationFinished(vulkanBackend(app).renderer().resourcePreparationStatus(result.ticket).state) &&
                        std::chrono::steady_clock::now() < creationDeadline)
                 {
                     vulkanBackend(app).renderer().advanceResourcePreparation();
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 }
                 if (vulkanBackend(app).renderer().resourcePreparationStatus(result.ticket).state !=
-                    rhi::vulkan::ResourcePreparationState::Ready)
+                    render::ResourcePreparationState::Ready)
                     throw std::runtime_error("retirement probe was not published");
                 vulkanBackend(app).renderer().releaseResourcePreparation(result.ticket);
                 return weak;

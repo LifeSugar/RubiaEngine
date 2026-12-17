@@ -238,7 +238,7 @@ render::PipelinePreparationResult VulkanRenderer::prewarmScenePipelines(
     const render::RenderAssetStore& resources, const std::vector<asset::MaterialAssetHandle>& materials)
 {
     if (!pipelinePreparation_ || !hasSceneResources())
-        return {ResourcePreparationCode::InvalidRequest, {}, "pipeline prewarming requires a scene pass"};
+        return {render::ResourcePreparationCode::InvalidRequest, {}, "pipeline prewarming requires a scene pass"};
     try
     {
         const auto& pass = scenePipelineDescription_;
@@ -256,7 +256,7 @@ render::PipelinePreparationResult VulkanRenderer::prewarmScenePipelines(
     }
     catch (const std::exception& error)
     {
-        return {ResourcePreparationCode::InvalidRequest, {}, error.what()};
+        return {render::ResourcePreparationCode::InvalidRequest, {}, error.what()};
     }
 }
 render::PipelinePreparationStatus VulkanRenderer::pipelinePreparationStatus(render::PipelinePreparationTicket ticket) const
@@ -317,83 +317,83 @@ void VulkanRenderer::advanceResourcePreparation()
     if (pipelinePreparation_) pipelinePreparation_->advance();
 }
 
-ResourcePreparationResult VulkanRenderer::prepareTexture(
+render::ResourcePreparationResult VulkanRenderer::prepareTexture(
     render::RenderAssetStore& cache, asset::AssetSnapshot<asset::TextureAsset> source)
 {
     if (!resourcePreparation_ || (scenePreparation_ && scenePreparation_->ownsResources()))
     {
-        return {ResourcePreparationCode::InvalidRequest,
+        return {render::ResourcePreparationCode::InvalidRequest,
                 {},
                 "texture preparation requires presentation and no scene preparation"};
     }
     return resourcePreparation_->prepareTexture(cache, std::move(source));
 }
 
-ResourcePreparationResult VulkanRenderer::prepareMesh(render::RenderAssetStore& cache,
-                                                      asset::AssetSnapshot<asset::MeshAsset> source)
+render::ResourcePreparationResult VulkanRenderer::prepareMesh(render::RenderAssetStore& cache,
+                                                              asset::AssetSnapshot<asset::MeshAsset> source)
 {
     if (!resourcePreparation_ || (scenePreparation_ && scenePreparation_->ownsResources()))
     {
-        return {ResourcePreparationCode::InvalidRequest,
+        return {render::ResourcePreparationCode::InvalidRequest,
                 {},
                 "mesh preparation requires presentation and no scene preparation"};
     }
     return resourcePreparation_->prepareMesh(cache, std::move(source));
 }
 
-ResourcePreparationResult VulkanRenderer::prepareShader(
+render::ResourcePreparationResult VulkanRenderer::prepareShader(
     render::RenderAssetStore& cache, asset::AssetSnapshot<asset::ShaderAsset> source)
 {
     if (!resourcePreparation_ || (scenePreparation_ && scenePreparation_->ownsResources()))
     {
-        return {ResourcePreparationCode::InvalidRequest,
+        return {render::ResourcePreparationCode::InvalidRequest,
                 {},
                 "resource preparation requires presentation and no scene preparation"};
     }
     return resourcePreparation_->prepareShader(cache, std::move(source));
 }
-ResourcePreparationResult VulkanRenderer::prepareShaderProgram(
+render::ResourcePreparationResult VulkanRenderer::prepareShaderProgram(
     render::RenderAssetStore& cache, asset::AssetSnapshot<asset::ShaderProgramAsset> source)
 {
     if (!resourcePreparation_ || (scenePreparation_ && scenePreparation_->ownsResources()))
     {
-        return {ResourcePreparationCode::InvalidRequest,
+        return {render::ResourcePreparationCode::InvalidRequest,
                 {},
                 "resource preparation requires presentation and no scene preparation"};
     }
     return resourcePreparation_->prepareShaderProgram(cache, std::move(source));
 }
-ResourcePreparationResult VulkanRenderer::prepareMaterialTemplate(
+render::ResourcePreparationResult VulkanRenderer::prepareMaterialTemplate(
     render::RenderAssetStore& cache, asset::AssetSnapshot<asset::MaterialTemplateAsset> source)
 {
     if (!resourcePreparation_ || (scenePreparation_ && scenePreparation_->ownsResources()))
     {
-        return {ResourcePreparationCode::InvalidRequest,
+        return {render::ResourcePreparationCode::InvalidRequest,
                 {},
                 "resource preparation requires presentation and no scene preparation"};
     }
     return resourcePreparation_->prepareMaterialTemplate(cache, std::move(source));
 }
-ResourcePreparationResult VulkanRenderer::prepareMaterial(
+render::ResourcePreparationResult VulkanRenderer::prepareMaterial(
     render::RenderAssetStore& cache, asset::AssetSnapshot<asset::MaterialAsset> source)
 {
     if (!resourcePreparation_ || (scenePreparation_ && scenePreparation_->ownsResources()))
     {
-        return {ResourcePreparationCode::InvalidRequest,
+        return {render::ResourcePreparationCode::InvalidRequest,
                 {},
                 "resource preparation requires presentation and no scene preparation"};
     }
     return resourcePreparation_->prepareMaterial(cache, std::move(source));
 }
-void VulkanRenderer::setResourcePublicationTransaction(ResourcePreparationTicket ticket,
+void VulkanRenderer::setResourcePublicationTransaction(render::ResourcePreparationTicket ticket,
     std::shared_ptr<render::ResourcePublicationTransaction> publication)
 {
     if (!resourcePreparation_) throw std::logic_error("resource preparation is unavailable");
     resourcePreparation_->setPublicationTransaction(ticket, std::move(publication));
 }
 
-ResourcePreparationStatus VulkanRenderer::resourcePreparationStatus(
-    ResourcePreparationTicket ticket) const
+render::ResourcePreparationStatus VulkanRenderer::resourcePreparationStatus(
+    render::ResourcePreparationTicket ticket) const
 {
     if (!resourcePreparation_)
     {
@@ -402,7 +402,7 @@ ResourcePreparationStatus VulkanRenderer::resourcePreparationStatus(
     return resourcePreparation_->status(ticket);
 }
 
-void VulkanRenderer::cancelResourcePreparation(ResourcePreparationTicket ticket)
+void VulkanRenderer::cancelResourcePreparation(render::ResourcePreparationTicket ticket)
 {
     if (!resourcePreparation_)
     {
@@ -411,7 +411,7 @@ void VulkanRenderer::cancelResourcePreparation(ResourcePreparationTicket ticket)
     resourcePreparation_->cancel(ticket);
 }
 
-void VulkanRenderer::releaseResourcePreparation(ResourcePreparationTicket ticket)
+void VulkanRenderer::releaseResourcePreparation(render::ResourcePreparationTicket ticket)
 {
     if (!resourcePreparation_)
     {

@@ -10,7 +10,7 @@ namespace rubia::rhi::vulkan
 {
 
 GraphicsPipeline::CreateInfo makeDefaultScenePipeline(
-    std::shared_ptr<const GpuShaderProgram> program,
+    std::shared_ptr<const render::PreparedShaderProgram> program,
     rhi::BindingLayoutRef materialDescriptorSetLayout)
 {
     if (!program)
@@ -27,7 +27,7 @@ GraphicsPipeline::CreateInfo makeDefaultScenePipeline(
 }
 
 GraphicsPipeline::CreateInfo makeDefaultPresentPipeline(
-    std::shared_ptr<const GpuShaderProgram> program)
+    std::shared_ptr<const render::PreparedShaderProgram> program)
 {
     if (!program)
     {

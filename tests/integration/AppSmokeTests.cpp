@@ -2,7 +2,8 @@
 #include "backend/VulkanApplicationBackend.hpp"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include "vulkan/TextureUploadBuilder.hpp"
+#include "resources/TextureUploadBuilder.hpp"
+#include "resources/RetirementBatch.hpp"
 
 #include "ApplicationGui.hpp"
 #include "RuntimeGui.hpp"
@@ -18,8 +19,7 @@
 #include "texture/KtxTextureCooker.hpp"
 #include "texture/KtxTextureImporter.hpp"
 #include "vulkan/CommandPool.hpp"
-#include "vulkan/GpuTexture.hpp"
-#include "vulkan/VulkanDrawListCompiler.hpp"
+#include "core/PreparedDrawList.hpp"
 #include "vulkan/VulkanUploadService.hpp"
 #include "vulkan/VulkanResourceDevice.hpp"
 
@@ -639,7 +639,7 @@ void validateVulkanDrawListCompilation(
     const render::RenderAssetStore& renderAssets,
     rhi::vulkan::VulkanRenderer& renderer)
 {
-    const rhi::vulkan::VulkanDrawList resolved = renderer.compileDrawList(
+    const render::PreparedDrawList resolved = renderer.compileDrawList(
         renderFrame.renderList,
         renderAssets);
     if (resolved.size() != renderFrame.renderList.size())
@@ -896,27 +896,29 @@ void validateKtxTextureImportAndUpload(const rhi::vulkan::Device& device)
             "Basis-to-BC7 KTX2 transcode produced invalid asset metadata");
     }
 
+    rhi::vulkan::VulkanResourceDevice resourceDevice(device);
     rhi::vulkan::VulkanUploadService uploads(device);
+    rhi::vulkan::VulkanUploadAdapter uploadAdapter(uploads);
     auto texture = std::make_shared<const asset::TextureAsset>(std::move(textureInfo));
-    auto gpuTextureInfo = rhi::vulkan::makeTextureCreateInfo(*texture);
+    auto gpuTextureInfo = render::makeTextureCreateInfo(*texture);
     gpuTextureInfo.viewRange.baseMipLevel = 1;
-    gpuTextureInfo.viewRange.levelCount = 2;
-    auto target = std::make_shared<rhi::vulkan::GpuTexture>();
-    target->allocate(device, gpuTextureInfo);
-    auto request = rhi::vulkan::makeTextureUploadRequest(target, texture);
-    const auto result = uploads.tryEnqueue(request);
+    gpuTextureInfo.viewRange.mipLevels = 2;
+    auto target = std::make_shared<render::TextureResource>();
+    target->allocate(resourceDevice, gpuTextureInfo);
+    auto request = render::makeTextureUploadRequest(target, texture);
+    const auto result = uploadAdapter.tryEnqueue(request);
     if (!result.accepted())
     {
         throw std::runtime_error("BC7 upload request rejected: " + result.error);
     }
-    uploads.drain();
-    if (uploads.query(result.ticket).state != rhi::vulkan::UploadState::Completed)
+    uploadAdapter.drain();
+    if (uploadAdapter.query(result.ticket).state != rhi::UploadState::Completed)
     {
         throw std::runtime_error("BC7 upload failed");
     }
-    uploads.releaseTicket(result.ticket);
+    uploadAdapter.releaseTicket(result.ticket);
     const auto& gpuTexture = *target;
-    if (!gpuTexture || gpuTexture.format() != VK_FORMAT_BC7_UNORM_BLOCK)
+    if (!gpuTexture || gpuTexture.format() != rhi::Format::BC7UNorm)
     {
         throw std::runtime_error(
             "transcoded BC7 KTX2 upload produced an invalid GPU texture");
@@ -1636,7 +1638,7 @@ void AppSmokeTests::runRenderTest(
         auto bindings = app.renderAssets.captureTextureRebind(sibling, target.revision);
         const rhi::vulkan::VulkanResourceDevice rebindDevice(vulkanBackend(app).context().device());
         render::RenderAssetStore::buildTextureRebind(rebindDevice, *bindings, siblingImage);
-        rhi::vulkan::RetiredResources retired;
+        render::RetirementBatch retired;
         app.renderAssets.acceptPreparation(target);
         app.renderAssets.publishPreparedTexture(retired, target, std::move(siblingImage), std::move(bindings));
         const auto rollbackDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);

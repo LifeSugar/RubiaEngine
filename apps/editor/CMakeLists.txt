@@ -63,7 +63,6 @@ target_compile_definitions(rubia_editor_gui PRIVATE PROJECT_SOURCE_DIR="${PROJEC
 target_link_libraries(rubia_editor_gui PUBLIC Rubia::EditorCore Rubia::GuiIntegration Rubia::ImGuiCore)
 
 # The application host remains the composition root for concrete backends.
-# Keep the old target/alias while existing application tests migrate.
 add_library(rubia_application_vulkan STATIC
     backend/VulkanApplicationBackend.cpp
     backend/VulkanApplicationBackend.hpp
@@ -87,7 +86,6 @@ add_library(rubia_editor STATIC
     content/DemoContent.hpp
 )
 add_library(Rubia::AppRuntime ALIAS rubia_editor)
-add_library(Rubia::Editor ALIAS rubia_editor)
 target_include_directories(rubia_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_include_directories(rubia_editor PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_compile_definitions(rubia_editor PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

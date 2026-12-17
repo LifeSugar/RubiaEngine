@@ -1,13 +1,13 @@
 #include "vulkan/SpirvCode.hpp"
-#include "vulkan/RetiredResources.hpp"
+#include "resources/RetirementBatch.hpp"
 #include "VulkanUploadTests.hpp"
 #include "render/SceneResourcePreparation.hpp"
 #include "vulkan/DefaultPipelineFactory.hpp"
 #include "vulkan/GraphicsPipelineCache.hpp"
 #include "vulkan/Device.hpp"
-#include "vulkan/RenderAssetCache.hpp"
+#include "resources/RenderAssetStore.hpp"
 #include "vulkan/RenderPass.hpp"
-#include "vulkan/VulkanResourcePreparation.hpp"
+#include "resources/ResourcePreparationService.hpp"
 #include "vulkan/VulkanUploadService.hpp"
 #include "vulkan/VulkanResourceDevice.hpp"
 #include <array>
@@ -21,6 +21,7 @@
 namespace rubia::test
 {
 using namespace rhi::vulkan;
+using namespace render;
 namespace
 {
 void require(bool condition, const char* message)
@@ -30,7 +31,7 @@ void require(bool condition, const char* message)
         throw std::runtime_error(message);
     }
 }
-ResourcePreparationResult prepare(VulkanResourcePreparation& preparations, RenderAssetCache& cache,
+ResourcePreparationResult prepare(ResourcePreparationService& preparations, RenderAssetStore& cache,
                                   render::ResourceAssetSnapshot source)
 {
     return std::visit(
@@ -65,7 +66,7 @@ ResourcePreparationResult prepare(VulkanResourcePreparation& preparations, Rende
         },
         std::move(source));
 }
-void finish(VulkanResourcePreparation& preparations, VulkanUploadService& uploads,
+void finish(ResourcePreparationService& preparations, VulkanUploadService& uploads,
             ResourcePreparationResult result, bool pumpUploads = true)
 {
     if (!result.accepted())
@@ -100,10 +101,10 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
     VulkanResourceDevice resourceDevice(device);
     VulkanUploadService uploads(device);
     VulkanUploadAdapter resourceUploads(uploads);
-    RenderAssetCache cache;
+    RenderAssetStore cache;
     // Two external subscriptions must leave room for the internal dependency chain.
-    RetiredResources preparationsRetired;
-    VulkanResourcePreparation preparations(device, uploads, preparationsRetired, {}, 2);
+    RetirementBatch preparationsRetired;
+    ResourcePreparationService preparations(resourceDevice, resourceUploads, preparationsRetired, {}, 2);
     const auto meshes = render::collectModelMeshes(assets, {model, model});
     require(!meshes.empty(), "model fixture contains no meshes");
     const auto rootMesh = meshes.back();
@@ -237,11 +238,12 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
         UploadLimits limits;
         limits.maxRequests = 1;
         VulkanUploadService directUploads(device, limits);
-        RenderAssetCache directCache;
-        RetiredResources directRetired;
+        VulkanUploadAdapter directUploadAdapter(directUploads);
+        RenderAssetStore directCache;
+        RetirementBatch directRetired;
         render::ResourcePreparationOptions options;
         options.material.parameterMemory = policy;
-        VulkanResourcePreparation direct(device, directUploads, directRetired, options);
+        ResourcePreparationService direct(resourceDevice, directUploadAdapter, directRetired, options);
         auto snapshot = assets.snapshot(material);
         for (const auto& dependency : snapshot.dependencies->direct)
         {
@@ -297,12 +299,12 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
         render::ResourcePreparationOptions invalid;
         invalid.material.parameterMemory = static_cast<render::MaterialParameterMemory>(0);
         bool rejected = false;
-        try { VulkanResourcePreparation bad(device, uploads, preparationsRetired, invalid); }
+        try { ResourcePreparationService bad(resourceDevice, resourceUploads, preparationsRetired, invalid); }
         catch (const std::invalid_argument&) { rejected = true; }
         require(rejected, "empty material memory policy was accepted");
         invalid.material.parameterMemory = static_cast<render::MaterialParameterMemory>(4);
         rejected = false;
-        try { VulkanResourcePreparation bad(device, uploads, preparationsRetired, invalid); }
+        try { ResourcePreparationService bad(resourceDevice, resourceUploads, preparationsRetired, invalid); }
         catch (const std::invalid_argument&) { rejected = true; }
         require(rejected, "unknown material memory policy bits were accepted");
         // Buffer writes work at byte offsets, preserve unwritten data, and move
@@ -388,9 +390,9 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
 
     // A cancelled parent must release its internal tickets, even with only one external slot.
     {
-        RenderAssetCache cancelledCache;
-        RetiredResources singleRetired;
-        VulkanResourcePreparation single(device, uploads, singleRetired, {}, 1);
+        RenderAssetStore cancelledCache;
+        RetirementBatch singleRetired;
+        ResourcePreparationService single(resourceDevice, resourceUploads, singleRetired, {}, 1);
         auto root = single.prepareMesh(cancelledCache, updated);
         require(root.accepted(), "single-slot mesh rejected");
         bool submitted = false;
@@ -413,9 +415,9 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
 
     // A stale dependency fails its parent without publishing a partly prepared mesh.
     {
-        RenderAssetCache failedCache;
-        RetiredResources failuresRetired;
-        VulkanResourcePreparation failures(device, uploads, failuresRetired, {}, 2);
+        RenderAssetStore failedCache;
+        RetirementBatch failuresRetired;
+        ResourcePreparationService failures(resourceDevice, resourceUploads, failuresRetired, {}, 2);
         const auto currentTexture = failures.prepareTexture(failedCache, assets.snapshot(texture));
         finish(failures, uploads, currentTexture);
         failures.release(currentTexture.ticket);
@@ -451,9 +453,10 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
         UploadRequest request{{op}};
         const auto blocker = fullUploads.tryEnqueue(request);
         require(blocker.accepted(), "upload capacity blocker rejected");
-        RenderAssetCache noUploadCache;
-        RetiredResources noUploadRetired;
-        VulkanResourcePreparation noUpload(device, fullUploads, noUploadRetired, {}, 1);
+        VulkanUploadAdapter fullUploadAdapter(fullUploads);
+        RenderAssetStore noUploadCache;
+        RetirementBatch noUploadRetired;
+        ResourcePreparationService noUpload(resourceDevice, fullUploadAdapter, noUploadRetired, {}, 1);
         const auto result = noUpload.prepareShaderProgram(noUploadCache, assets.snapshot(present));
         finish(noUpload, fullUploads, result, false);
         require(fullUploads.query(blocker.ticket).state == UploadState::Queued &&
@@ -558,8 +561,9 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
         UploadLimits limits;
         limits.maxRequests = 1;
         VulkanUploadService materialUploads(device, limits);
-        RetiredResources materialRetired;
-        VulkanResourcePreparation materials(device, materialUploads, materialRetired);
+        VulkanUploadAdapter materialUploadAdapter(materialUploads);
+        RetirementBatch materialRetired;
+        ResourcePreparationService materials(resourceDevice, materialUploadAdapter, materialRetired);
         auto source = assets.snapshot(material);
         ++source.version.contentRevision; // Synthetic revision of the same immutable test bytes.
         const auto oldBuffer = cache.material(material).parameterBuffer();
@@ -637,8 +641,8 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
         auto stale = cache.captureTextureRebind(texture, firstTarget.revision);
         auto newer = cache.captureTextureRebind(otherTexture, secondTarget.revision);
         auto creation = std::async(std::launch::async, [&] {
-            RenderAssetCache::buildTextureRebind(resourceDevice, *stale, firstImage);
-            RenderAssetCache::buildTextureRebind(resourceDevice, *newer, secondImage);
+            RenderAssetStore::buildTextureRebind(resourceDevice, *stale, firstImage);
+            RenderAssetStore::buildTextureRebind(resourceDevice, *newer, secondImage);
         });
         creation.get();
         cache.acceptPreparation(firstTarget);
@@ -656,7 +660,7 @@ void runAssetPreparationTests(const Device& device, asset::AssetManager& assets,
                 "stale texture bindings partially overwrote the newer cache state");
         auto retry = cache.captureTextureRebind(texture, firstTarget.revision);
         auto retryCreation = std::async(std::launch::async, [&] {
-            RenderAssetCache::buildTextureRebind(resourceDevice, *retry, firstImage);
+            RenderAssetStore::buildTextureRebind(resourceDevice, *retry, firstImage);
         });
         retryCreation.get();
         cache.publishPreparedTexture(preparationsRetired, firstTarget, std::move(firstImage), std::move(retry));

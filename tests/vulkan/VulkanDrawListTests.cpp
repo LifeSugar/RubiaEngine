@@ -6,18 +6,20 @@
 #include "vulkan/CommandPool.hpp"
 #include "vulkan/Device.hpp"
 #include "vulkan/Fence.hpp"
-#include "vulkan/FrameDataResources.hpp"
+#include "core/FrameBindings.hpp"
 #include "vulkan/Framebuffer.hpp"
 #include "pipeline/PipelineLibrary.hpp"
 #include "VulkanPipelineDevice.hpp"
 #include "vulkan/DefaultPipelineFactory.hpp"
 #include "vulkan/Image.hpp"
 #include "vulkan/ImageView.hpp"
-#include "vulkan/RenderAssetCache.hpp"
-#include "vulkan/RetiredResources.hpp"
-#include "vulkan/VulkanDrawListCompiler.hpp"
-#include "vulkan/VulkanDrawListRecorder.hpp"
-#include "vulkan/VulkanResourcePreparation.hpp"
+#include "resources/RenderAssetStore.hpp"
+#include "resources/RetirementBatch.hpp"
+#include "core/DrawCompiler.hpp"
+#include "core/DrawRecorder.hpp"
+#include "resources/ResourcePreparationService.hpp"
+#include "vulkan/VulkanRenderEncoder.hpp"
+#include "vulkan/VulkanResourceDevice.hpp"
 #include "vulkan/VulkanUploadService.hpp"
 
 #include <array>
@@ -121,11 +123,13 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
         render::makeSceneResourceRequest(assets, {model}, templateA, programA, 4);
     require(sceneRequest.meshes.size() == 2, "scene request rejected multiple material templates");
 
+    VulkanResourceDevice resourceDevice(device);
     VulkanUploadService uploads(device);
-    RenderAssetCache resources;
-    RetiredResources retired;
-    VulkanResourcePreparation preparations(device, uploads, retired);
-    auto finish = [&](ResourcePreparationResult result) {
+    VulkanUploadAdapter uploadAdapter(uploads);
+    render::RenderAssetStore resources;
+    render::RetirementBatch retired;
+    render::ResourcePreparationService preparations(resourceDevice, uploadAdapter, retired);
+    auto finish = [&](render::ResourcePreparationResult result) {
         require(result.accepted(), "draw fixture preparation rejected");
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
         for (;;)
@@ -133,9 +137,9 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
             uploads.drain();
             preparations.advance();
             const auto status = preparations.status(result.ticket);
-            if (status.state == ResourcePreparationState::Ready)
+            if (status.state == render::ResourcePreparationState::Ready)
                 break;
-            if (resourcePreparationFinished(status.state))
+            if (render::resourcePreparationFinished(status.state))
                 throw std::runtime_error("draw fixture preparation failed: " + status.error);
             require(std::chrono::steady_clock::now() < deadline,
                     "draw fixture preparation timed out");
@@ -173,15 +177,15 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     passInfo.dependencyCount = 1;
     passInfo.pDependencies = &dependency;
     RenderPass pass(device.get(), passInfo);
-    FrameDataResources frames(device, 1, 4);
-    VulkanResourceDevice resourceDevice(device);
+    render::FrameBindings frames;
+    frames.create(resourceDevice, 1, 4);
     VulkanPipelineDevice pipelineDevice(resourceDevice);
     render::PipelineLibrary pipelines(pipelineDevice);
     auto nativePassPipeline = makeDefaultScenePipeline(resources.shaderProgram(programA),
         resources.materialTemplate(templateA)->layoutReference());
     nativePassPipeline.renderPass = pass.reference();
     nativePassPipeline.descriptorSetLayouts.insert(nativePassPipeline.descriptorSetLayouts.begin(),
-                                                   frames.descriptorSetLayoutReference());
+                                                   nativeBindingLayout(frames.bindingLayout()));
     auto passPipeline = describeGraphicsPipeline(nativePassPipeline, resourceDevice);
     render::RenderList list;
     list.objectData.resize(4);
@@ -205,9 +209,9 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     list.transparent = {item(blue, 2), item(overlay, 3)};
     list.transparent[0].mesh = nonIndexed;
     auto compile = [&](const render::RenderList &input) {
-        return VulkanDrawListCompiler{}.compile(input, resources, passPipeline, pipelines);
+        return render::DrawCompiler{}.compile(input, resources, passPipeline, pipelines);
     };
-    runPipelinePreparationTests(pipelineDevice, VulkanDrawListCompiler::describeMaterialPipeline(
+    runPipelinePreparationTests(pipelineDevice, render::DrawCompiler::describeMaterialPipeline(
         *resources.materialTemplateForMaterial(red), list.opaque[0].pipelineKey, passPipeline));
     auto compiled = compile(list);
     require(pipelines.statistics().creations == 4 && compiled.size() == 4,
@@ -302,7 +306,7 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     // Simulate a new template version being published before its material version.
     // The resident material must continue using its original program/layout snapshot.
     const auto oldTemplate = resources.materialTemplateForMaterial(red);
-    auto target = preparationTarget(resources, assets.snapshot(templateB));
+    auto target = render::preparationTarget(resources, assets.snapshot(templateB));
     target.asset = templateA;
     target.revision = assets.contentRevision(templateA) + 1;
     resources.acceptPreparation(target);
@@ -346,7 +350,8 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     vkCmdBeginRenderPass(cb, &render, VK_SUBPASS_CONTENTS_INLINE);
     // Compiled pipeline owners survive eviction of the application cache.
     pipelines.clear();
-    recordVulkanDrawList(cb, frames.bindingSet(0), {2, 2}, compiled);
+    VulkanRenderEncoder encoder(resourceDevice.id(), cb);
+    render::recordDrawList(encoder, frames.bindingSet(0), 2, 2, compiled);
     vkCmdEndRenderPass(cb);
     VkBufferImageCopy copy{};
     copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
@@ -396,7 +401,8 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     passInfo.attachmentCount = 2;
     passInfo.pAttachments = clipAttachments.data();
     RenderPass clipPass(device.get(), passInfo);
-    FrameDataResources clipFrames(device, 1, 9);
+    render::FrameBindings clipFrames;
+    clipFrames.create(resourceDevice, 1, 9);
     render::RenderList clipList;
     clipList.objectData.resize(9);
     for (uint32_t i = 0; i < 8; ++i)
@@ -411,10 +417,10 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     clipList.objectData[8].world[3][2] = 0.25f;
     auto nativeClipPipeline = nativePassPipeline;
     nativeClipPipeline.renderPass = clipPass.reference();
-    nativeClipPipeline.descriptorSetLayouts[0] = clipFrames.descriptorSetLayoutReference();
+    nativeClipPipeline.descriptorSetLayouts[0] = nativeBindingLayout(clipFrames.bindingLayout());
     auto clipPipeline = describeGraphicsPipeline(nativeClipPipeline, resourceDevice);
     const auto clipDraws =
-        VulkanDrawListCompiler{}.compile(clipList, resources, clipPipeline, pipelines);
+        render::DrawCompiler{}.compile(clipList, resources, clipPipeline, pipelines);
     for (size_t i = 2; i < 7; ++i)
         require(clipDraws.opaque[i].pipeline == clipDraws.opaque[1].pipeline,
                 "AlphaClip threshold changed the Pipeline key");
@@ -452,7 +458,8 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     render.clearValueCount = 2;
     render.pClearValues = clipClear.data();
     vkCmdBeginRenderPass(cb, &render, VK_SUBPASS_CONTENTS_INLINE);
-    recordVulkanDrawList(cb, clipFrames.bindingSet(0), {8, 1}, clipDraws);
+    VulkanRenderEncoder clipEncoder(resourceDevice.id(), cb);
+    render::recordDrawList(clipEncoder, clipFrames.bindingSet(0), 8, 1, clipDraws);
     vkCmdEndRenderPass(cb);
     copy.imageExtent = {8, 1, 1};
     vkCmdCopyImageToBuffer(cb, clipImage.get(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,

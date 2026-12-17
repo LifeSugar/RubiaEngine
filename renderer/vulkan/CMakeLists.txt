@@ -44,8 +44,6 @@ add_library(rubia_rhi_vulkan STATIC
     Image.hpp
     ImageView.cpp
     ImageView.hpp
-    PerFrameBuffer.cpp
-    PerFrameBuffer.hpp
     RenderPass.cpp
     RenderPass.hpp
     RenderTarget.cpp
@@ -85,44 +83,18 @@ target_link_libraries(rubia_rhi_vulkan PUBLIC
     rubia_project_options
 )
 
-# Temporary application/Renderer integration. Asset semantics, legacy facade
-# headers, presentation policy, and the GLFW composition root stay above RHI.
+# Vulkan application/Renderer integration above RHI.
 add_library(rubia_renderer_vulkan STATIC
     PipelineDescriptionAdapter.cpp
     PipelineDescriptionAdapter.hpp
     DefaultPipelineFactory.cpp
     DefaultPipelineFactory.hpp
     VulkanViewportCapture.cpp
-    FrameDataResources.hpp
-    GpuPreparedAssets.hpp
-    GpuMaterial.hpp
-    GpuTexture.cpp
-    GpuTexture.hpp
-    Mesh.hpp
-    RenderAssetCache.hpp
-    RetiredResources.hpp
-    TextureVkFormat.cpp
-    TextureVkFormat.hpp
-    TextureUploadBuilder.cpp
-    TextureUploadBuilder.hpp
-    VulkanApplicationGuiRenderBridge.hpp
     VulkanContext.cpp
     VulkanContext.hpp
-    VulkanDrawListRecorder.hpp
-    VulkanDrawListRecorder.cpp
-    VulkanPipelinePreparation.hpp
-    VulkanDrawList.hpp
-    VulkanDrawListCompiler.hpp
     VulkanGuiCommandContext.hpp
     VulkanRenderer.cpp
     VulkanRenderer.hpp
-    IResourcePreparation.hpp
-    ResourcePreparationTypes.hpp
-    VulkanResourcePreparation.hpp
-    VulkanResourcePreparationBridge.hpp
-    VulkanScenePreparation.hpp
-    Window.cpp
-    Window.hpp
 )
 add_library(Rubia::RendererVulkan ALIAS rubia_renderer_vulkan)
 target_link_libraries(rubia_renderer_vulkan
@@ -130,7 +102,6 @@ target_link_libraries(rubia_renderer_vulkan
         Rubia::Renderer
         Rubia::RhiVulkan
         Rubia::PlatformGlfw
-        glfw
     PRIVATE
         Rubia::VulkanGlfw
 )

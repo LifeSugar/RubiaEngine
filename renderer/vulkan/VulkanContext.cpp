@@ -1,6 +1,6 @@
 #include "vulkan/VulkanContext.hpp"
 
-#include "vulkan/Window.hpp"
+#include "glfw/Window.hpp"
 #include "vulkan_glfw/Surface.hpp"
 
 #include <cstring>
@@ -12,7 +12,7 @@ namespace rubia::rhi::vulkan
 {
 
 VulkanContext::VulkanContext(
-    const Window& window,
+    const platform::glfw::Window& window,
     const CreateInfo& createInfo)
 {
     create(window, createInfo);
@@ -47,11 +47,6 @@ VulkanContext& VulkanContext::operator=(VulkanContext&& other) noexcept
             std::exchange(other.validationLayersEnabled_, false);
     }
     return *this;
-}
-
-void VulkanContext::create(const Window& window, const CreateInfo& createInfo)
-{
-    create(window.platformWindow(), createInfo);
 }
 
 void VulkanContext::create(

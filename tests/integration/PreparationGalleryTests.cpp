@@ -4,7 +4,6 @@
 #include <GLFW/glfw3.h>
 #include "EditorLayer.hpp"
 #include "gallery/GalleryContent.hpp"
-#include "vulkan/VulkanDrawList.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>

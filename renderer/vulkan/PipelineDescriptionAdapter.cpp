@@ -4,41 +4,6 @@
 
 namespace rubia::rhi::vulkan
 {
-namespace
-{
-rhi::BindingType bindingType(VkDescriptorType type)
-{
-    switch (type)
-    {
-    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: return rhi::BindingType::UniformBuffer;
-    case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER: return rhi::BindingType::StorageBuffer;
-    case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE: return rhi::BindingType::SampledTexture;
-    case VK_DESCRIPTOR_TYPE_SAMPLER: return rhi::BindingType::Sampler;
-    case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: return rhi::BindingType::CombinedTextureSampler;
-    // Unused extra bindings need not be part of the scene ABI. If a shader
-    // requires one, the CPU compiler rejects its incompatible type.
-    default: return rhi::BindingType::Unknown;
-    }
-}
-
-} // namespace
-
-rhi::BindingLayoutDesc describeBindingLayout(const DescriptorSetLayoutState& layout)
-{
-    rhi::BindingLayoutDesc result;
-    result.bindings.reserve(layout.bindings().size());
-    for (const auto& binding : layout.bindings())
-    {
-        rhi::ShaderStageMask stages = 0;
-        for (auto stage : {rhi::ShaderStage::Vertex, rhi::ShaderStage::Fragment,
-                           rhi::ShaderStage::Compute})
-            if (binding.stageFlags & toVulkanStages(rhi::shaderStageMask(stage)))
-                stages |= rhi::shaderStageMask(stage);
-        result.bindings.push_back(
-            {binding.binding, bindingType(binding.descriptorType), binding.descriptorCount, stages});
-    }
-    return result;
-}
 
 void applyPipelinePolicy(GraphicsPipeline::CreateInfo& destination,
                          const render::PipelinePolicyDesc& policy)
