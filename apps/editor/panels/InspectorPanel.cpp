@@ -122,7 +122,7 @@ std::vector<importer::texture::TextureReimportRequest> InspectorPanel::draw(
         {
             if (widgets::beginPropertyGrid("##SceneNodeControls", 0.32f))
             {
-                glm::vec3 position(scene.nodes()[target->nodeIndex].localTransform[3]);
+                math::Vec3 position(scene.nodes()[target->nodeIndex].localTransform[3]);
                 if (widgets::drawVec3Control("Position", position, 0.01f, 0.0f))
                 {
                     controller->setPosition(target->nodeIndex, position);

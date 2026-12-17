@@ -128,8 +128,8 @@ void AppSmokeTests::runPreparationGalleryTest()
         requireGallery(warmCount==9,"expected 8 specimen PSOs plus 1 environment PSO");
         preparation.releasePipelines(warm.ticket);
         editor::populateGalleryScene(app.scene, content);
-        app.camera.setRotation(glm::vec3(-40,0,0));
-        app.camera.setPosition(glm::vec3(0,1.9f,0)-app.camera.getForwardVector()*27.0f);
+        app.camera.setRotation(math::Vec3(-40,0,0));
+        app.camera.setPosition(math::Vec3(0,1.9f,0)-app.camera.getForwardVector()*27.0f);
         app.camera.setAspect(16.0f/9.0f);
         vulkanBackend(app).renderer().resizeEditorViewport({1600,900});
         auto frame=app.makeRenderFrame();
@@ -199,8 +199,8 @@ void AppSmokeTests::runPreparationGalleryTest()
         requireGallery(blendedPixels>3000,"glass layer has no visible effect against the backdrop");
         const auto overviewPosition=app.camera.getPosition();
         const auto overviewRotation=app.camera.getRotation();
-        app.camera.setRotation(glm::vec3(-25,0,0));
-        app.camera.setPosition(glm::vec3(2.35f,1.45f,3.8f)-app.camera.getForwardVector()*10.5f);
+        app.camera.setRotation(math::Vec3(-25,0,0));
+        app.camera.setPosition(math::Vec3(2.35f,1.45f,3.8f)-app.camera.getForwardVector()*10.5f);
         const auto closeupFrame=app.makeRenderFrame();
         const auto closeupSlot=renderGalleryFrame(closeupFrame);
         saveCapture(artifacts/"gallery-glass-closeup.ppm",vulkanBackend(app).renderer().captureEditorViewport(closeupSlot));

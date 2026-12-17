@@ -14,7 +14,7 @@ namespace rubia::editor
 namespace
 {
 
-[[nodiscard]] glm::mat4 sceneNodeWorldTransform(const scene::Scene& scene, uint32_t nodeIndex)
+[[nodiscard]] math::Mat4 sceneNodeWorldTransform(const scene::Scene& scene, uint32_t nodeIndex)
 {
     const std::vector<scene::SceneNode>& nodes = scene.nodes();
     std::vector<uint32_t> ancestors;
@@ -25,7 +25,7 @@ namespace
         current = nodes[current].parent;
     }
 
-    glm::mat4 world(1.0f);
+    math::Mat4 world(1.0f);
     for (auto iterator = ancestors.rbegin(); iterator != ancestors.rend(); ++iterator)
     {
         world *= nodes[*iterator].localTransform;
@@ -120,7 +120,7 @@ std::optional<InspectorTarget> ModelInspector::drawModelNode(
         }
     }
 
-    glm::mat4 inspectedTransform = node.localTransform;
+    math::Mat4 inspectedTransform = node.localTransform;
     TransformPanel::Space transformSpace = TransformPanel::Space::LocalToParent;
     if (node.parent == asset::kInvalidModelNodeIndex)
     {

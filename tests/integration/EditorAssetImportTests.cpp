@@ -140,7 +140,7 @@ void runEditorAssetImportTests(const editor::ApplicationGuiContext &context,
     asset::MaterialAsset::CreateInfo material;
     material.name = "External material";
     material.materialTemplate = controller.draftTemplate();
-    material.parameters = {{"tint", glm::vec4(1)}};
+    material.parameters = {{"tint", math::Vec4(1.0f)}};
     for (const auto &slot : layout.textureSlots)
         material.textures.push_back({slot.name, texture});
     controller.createMaterial(material);

@@ -241,7 +241,7 @@ void EditorAssetController::enqueueModel(const ApplicationGuiContext &context,
         // Match the current scene's default frame-object budget. Count instances, not unique
         // meshes.
         scene::Scene candidate(
-            {"candidate", {{"candidate", glm::mat4(1), scene::kInvalidSceneNodeIndex, model}}});
+            {"candidate", {{"candidate", math::Mat4(1.0f), scene::kInvalidSceneNodeIndex, model}}});
         const auto count = render::SceneRenderExtractor{}.extract(ctx.scene, ctx.assets).size() +
                            render::SceneRenderExtractor{}.extract(candidate, ctx.assets).size();
         if (count > 1024)
@@ -262,11 +262,11 @@ void EditorAssetController::instantiate(asset::ModelAssetHandle model, uint32_t 
         enqueueModel(context, model, parent);
     });
 }
-void EditorAssetController::setPosition(uint32_t node, glm::vec3 position)
+void EditorAssetController::setPosition(uint32_t node, math::Vec3 position)
 {
     commands_.push_back([node, position](const auto &context, auto &) {
         auto transform = context.scene.nodes().at(node).localTransform;
-        transform[3] = glm::vec4(position, 1);
+        transform[3] = math::Vec4(position, 1.0f);
         context.scene.setLocalTransform(node, transform);
     });
 }
@@ -280,8 +280,8 @@ void EditorAssetController::frameScene()
         auto bounds = candidates.front().worldBounds;
         for (const auto &candidate : candidates)
         {
-            bounds.minimum = glm::min(bounds.minimum, candidate.worldBounds.minimum);
-            bounds.maximum = glm::max(bounds.maximum, candidate.worldBounds.maximum);
+            bounds.minimum = math::min(bounds.minimum, candidate.worldBounds.minimum);
+            bounds.maximum = math::max(bounds.maximum, candidate.worldBounds.maximum);
         }
         focus_ = bounds;
     });

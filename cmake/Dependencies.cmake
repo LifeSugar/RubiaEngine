@@ -1,5 +1,3 @@
-find_package(glm CONFIG REQUIRED)
-
 if(RUBIA_BUILD_VULKAN)
     find_package(Vulkan REQUIRED)
 

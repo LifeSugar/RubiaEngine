@@ -5,10 +5,7 @@
 
 #include <imgui.h>
 
-#include <glm/common.hpp>
-#include <glm/gtc/quaternion.hpp>
-#define GLM_ENABLE_EXPERIMENTAL
-#include <glm/gtx/matrix_decompose.hpp>
+#include "math/Math.hpp"
 
 #include <cmath>
 
@@ -22,7 +19,7 @@ namespace
     return std::abs(value) < 0.00005f ? 0.0f : value;
 }
 
-void drawVectorRow(const char* label, const glm::vec3& value)
+void drawVectorRow(const char* label, const math::Vec3& value)
 {
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
@@ -42,26 +39,26 @@ void drawVectorRow(const char* label, const glm::vec3& value)
 
 } // namespace
 
-void TransformPanel::draw(const glm::mat4& transform, Space space) const
+void TransformPanel::draw(const math::Mat4& transform, Space space) const
 {
     if (!editorSectionHeader("Transform", true))
     {
         return;
     }
 
-    glm::vec3 scale{};
-    glm::quat rotation{};
-    glm::vec3 translation{};
-    glm::vec3 skew{};
-    glm::vec4 perspective{};
-    if (!glm::decompose(transform, scale, rotation, translation, skew, perspective))
+    math::Vec3 scale{};
+    math::Quat rotation{};
+    math::Vec3 translation{};
+    math::Vec3 skew{};
+    math::Vec4 perspective{};
+    if (!math::decompose(transform, scale, rotation, translation, skew, perspective))
     {
         ImGui::TextDisabled("Transform matrix cannot be decomposed");
         return;
     }
 
-    rotation = glm::normalize(rotation);
-    const glm::vec3 rotationDegrees = glm::degrees(glm::eulerAngles(rotation));
+    rotation = math::normalize(rotation);
+    const math::Vec3 rotationDegrees = math::degrees(math::eulerAngles(rotation));
 
     constexpr ImGuiTableFlags tableFlags =
         ImGuiTableFlags_BordersInnerV |
@@ -104,7 +101,7 @@ void TransformPanel::draw(const glm::mat4& transform, Space space) const
     }
 
     constexpr float epsilon = 0.0001f;
-    if (glm::any(glm::greaterThan(glm::abs(skew), glm::vec3(epsilon))))
+    if (std::abs(skew.x) > epsilon || std::abs(skew.y) > epsilon || std::abs(skew.z) > epsilon)
     {
         ImGui::TextDisabled("Matrix contains skew; TRS is approximate");
     }

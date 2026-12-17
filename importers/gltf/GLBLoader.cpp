@@ -73,11 +73,11 @@ std::unique_ptr<GLBModel> GLBLoader::load(const std::string& filePath)
 // ============================================================================
 // 工具函数 —— 类型转换
 // ============================================================================
-glm::mat4 GLBLoader::convertMatrix(const void* aiMatPtr)
+math::Mat4 GLBLoader::convertMatrix(const void* aiMatPtr)
 {
     const auto& src = *static_cast<const aiMatrix4x4*>(aiMatPtr);
-    // glm::mat4 列主序（与 glTF/OpenGL 一致），Assimp 行主序需转置
-    return glm::mat4(
+    // math::Mat4 列主序（与 glTF/Vulkan 一致），Assimp 行主序需转置
+    return math::Mat4(
         src.a1, src.b1, src.c1, src.d1,
         src.a2, src.b2, src.c2, src.d2,
         src.a3, src.b3, src.c3, src.d3,
@@ -85,16 +85,16 @@ glm::mat4 GLBLoader::convertMatrix(const void* aiMatPtr)
     );
 }
 
-glm::vec3 GLBLoader::convertVec3(const void* aiVecPtr)
+math::Vec3 GLBLoader::convertVec3(const void* aiVecPtr)
 {
     const auto& src = *static_cast<const aiVector3D*>(aiVecPtr);
-    return glm::vec3(src.x, src.y, src.z);
+    return math::Vec3(src.x, src.y, src.z);
 }
 
-glm::vec4 GLBLoader::convertVec4(const void* aiColorPtr)
+math::Vec4 GLBLoader::convertVec4(const void* aiColorPtr)
 {
     const auto& src = *static_cast<const aiColor4D*>(aiColorPtr);
-    return glm::vec4(src.r, src.g, src.b, src.a);
+    return math::Vec4(src.r, src.g, src.b, src.a);
 }
 
 // ============================================================================
@@ -121,45 +121,45 @@ void GLBLoader::extractMeshes(const void* aiScenePtr)
             GLBVertex vert;
 
             // Position
-            vert.position = glm::vec3(src->mVertices[v].x, src->mVertices[v].y, src->mVertices[v].z);
+            vert.position = math::Vec3(src->mVertices[v].x, src->mVertices[v].y, src->mVertices[v].z);
 
             // Normal
             if (src->HasNormals()) {
-                vert.normal = glm::vec3(src->mNormals[v].x, src->mNormals[v].y, src->mNormals[v].z);
+                vert.normal = math::Vec3(src->mNormals[v].x, src->mNormals[v].y, src->mNormals[v].z);
             }
 
             // TexCoord 0
             if (src->HasTextureCoords(0)) {
-                vert.texCoord = glm::vec2(src->mTextureCoords[0][v].x, src->mTextureCoords[0][v].y);
+                vert.texCoord = math::Vec2(src->mTextureCoords[0][v].x, src->mTextureCoords[0][v].y);
             }
 
             // TexCoord 1
             if (src->HasTextureCoords(1)) {
-                vert.texCoord2 = glm::vec2(src->mTextureCoords[1][v].x, src->mTextureCoords[1][v].y);
+                vert.texCoord2 = math::Vec2(src->mTextureCoords[1][v].x, src->mTextureCoords[1][v].y);
             }
 
             // Tangent & Bitangent
             if (src->HasTangentsAndBitangents()) {
-                const glm::vec3 tangent(
+                const math::Vec3 tangent(
                     src->mTangents[v].x,
                     src->mTangents[v].y,
                     src->mTangents[v].z);
-                const glm::vec3 bitangent(
+                const math::Vec3 bitangent(
                     src->mBitangents[v].x,
                     src->mBitangents[v].y,
                     src->mBitangents[v].z);
-                const float handedness = glm::dot(
-                    glm::cross(vert.normal, tangent),
+                const float handedness = math::dot(
+                    math::cross(vert.normal, tangent),
                     bitangent) < 0.0f
                     ? -1.0f
                     : 1.0f;
-                vert.tangent = glm::vec4(tangent, handedness);
+                vert.tangent = math::Vec4(tangent, handedness);
             }
 
             // Vertex Color
             if (src->HasVertexColors(0)) {
-                vert.color = glm::vec4(src->mColors[0][v].r, src->mColors[0][v].g,
-                                       src->mColors[0][v].b, src->mColors[0][v].a);
+                vert.color = math::Vec4(src->mColors[0][v].r, src->mColors[0][v].g,
+                                        src->mColors[0][v].b, src->mColors[0][v].a);
             }
 
             prim.vertices.push_back(vert);
@@ -235,7 +235,7 @@ void GLBLoader::extractMaterials(const void* aiScenePtr)
         // ── PBR 因子 ────────────────────────────────────────────────────
         aiColor4D color;
         if (src->Get(AI_MATKEY_BASE_COLOR, color) == AI_SUCCESS) {
-            mat.baseColorFactor = glm::vec4(color.r, color.g, color.b, color.a);
+            mat.baseColorFactor = math::Vec4(color.r, color.g, color.b, color.a);
         }
         float val;
         if (src->Get(AI_MATKEY_METALLIC_FACTOR, val) == AI_SUCCESS) {
@@ -377,7 +377,7 @@ void GLBLoader::extractSkins(const void* aiScenePtr)
 
     // Assimp 不直接暴露 Skin，我们用 mesh 中的 Bones 信息来构建
     // 收集所有涉及的骨骼节点名 → 逆绑定矩阵 映射
-    std::map<std::string, glm::mat4> boneIBMs;
+    std::map<std::string, math::Mat4> boneIBMs;
     int maxJointCount = 0;
 
     for (unsigned int m = 0; m < scene->mNumMeshes; ++m) {
@@ -466,14 +466,14 @@ void GLBLoader::extractAnimations(const void* aiScenePtr)
             channel.vec3Values.reserve(chan->mNumPositionKeys);
             for (unsigned int k = 0; k < chan->mNumPositionKeys; ++k) {
                 const auto& v = chan->mPositionKeys[k].mValue;
-                channel.vec3Values.push_back(glm::vec3(v.x, v.y, v.z));
+                channel.vec3Values.push_back(math::Vec3(v.x, v.y, v.z));
             }
 
             // ── Rotation keys (quaternion) ──────────────────────────────
             channel.quatValues.reserve(chan->mNumRotationKeys);
             for (unsigned int k = 0; k < chan->mNumRotationKeys; ++k) {
                 const auto& q = chan->mRotationKeys[k].mValue;
-                channel.quatValues.push_back(glm::quat(q.w, q.x, q.y, q.z));
+                channel.quatValues.push_back(math::Quat(q.w, q.x, q.y, q.z));
             }
 
             // ── Scale keys ──────────────────────────────────────────────
@@ -492,7 +492,7 @@ void GLBLoader::extractAnimations(const void* aiScenePtr)
                     scaleChannel.timestamps.push_back(static_cast<float>(
                         chan->mScalingKeys[k].mTime / src->mTicksPerSecond));
                     const auto& s = chan->mScalingKeys[k].mValue;
-                    scaleChannel.vec3Values.push_back(glm::vec3(s.x, s.y, s.z));
+                    scaleChannel.vec3Values.push_back(math::Vec3(s.x, s.y, s.z));
                 }
                 // 将 Rotation 也存为单独通道
                 GLBAnimationChannel rotChannel;

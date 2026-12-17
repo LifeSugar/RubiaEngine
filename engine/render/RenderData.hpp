@@ -1,8 +1,10 @@
 #pragma once
 
+#include "math/Mat4.hpp"
+#include "math/Vec4.hpp"
+
 #include <cstddef>
 #include <cstdint>
-#include <glm/glm.hpp>
 
 namespace rubia::render
 {
@@ -29,9 +31,9 @@ namespace rubia::render
     struct alignas(16) CameraGpuData
     {
         /// Combined view and projection transform.
-        glm::mat4 viewProjection{1.0f};
+        math::Mat4 viewProjection{1.0f};
         /// Camera position in world space.
-        glm::vec4 worldPosition{0.0f, 0.0f, 0.0f, 1.0f};
+        math::Vec4 worldPosition{0.0f, 0.0f, 0.0f, 1.0f};
     };
 
     // Per-object data is uploaded as a contiguous array for the current frame.
@@ -39,9 +41,9 @@ namespace rubia::render
     struct alignas(16) ObjectGpuData
     {
         /// Object-to-world transform.
-        glm::mat4 world{1.0f};
+        math::Mat4 world{1.0f};
         /// Transform used for surface normals.
-        glm::mat4 normalMatrix{1.0f};
+        math::Mat4 normalMatrix{1.0f};
     };
 
     // Reserved fragment specialization ID. Shaders using it opt into the scene

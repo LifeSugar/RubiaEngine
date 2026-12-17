@@ -1,6 +1,6 @@
 #pragma once
 
-#include <glm/glm.hpp>
+#include "math/Mat4.hpp"
 
 namespace rubia::editor
 {
@@ -15,7 +15,7 @@ public:
         World
     };
 
-    void draw(const glm::mat4& transform, Space space) const;
+    void draw(const math::Mat4& transform, Space space) const;
 };
 
 } // namespace rubia::editor

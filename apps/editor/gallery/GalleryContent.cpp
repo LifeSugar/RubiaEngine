@@ -63,10 +63,10 @@ GalleryContent loadGalleryContent(const ApplicationGuiContext& context,
             imports.importFile(folder / (std::string(name)+".png"), options); pumpImport();
             textures[name]=std::get<TextureAssetHandle>(selection.target());
         }
-        const std::array<glm::vec4,materialCount> colors={glm::vec4(.88f,.55f,.25f,1), glm::vec4(1),
-            glm::vec4(.17f,.73f,.53f,1), glm::vec4(.18f,.38f,.85f,1), glm::vec4(.95f,.48f,.24f,1),
-            glm::vec4(.72f,.58f,.24f,1), glm::vec4(.12f,.64f,.52f,1), glm::vec4(.15f,.74f,.9f,.22f),
-            glm::vec4(.92f,.3f,.5f,.28f), glm::vec4(.75f,.28f,.21f,1), glm::vec4(1)};
+        const std::array<math::Vec4,materialCount> colors={math::Vec4(.88f,.55f,.25f,1), math::Vec4(1),
+            math::Vec4(.17f,.73f,.53f,1), math::Vec4(.18f,.38f,.85f,1), math::Vec4(.95f,.48f,.24f,1),
+            math::Vec4(.72f,.58f,.24f,1), math::Vec4(.12f,.64f,.52f,1), math::Vec4(.15f,.74f,.9f,.22f),
+            math::Vec4(.92f,.3f,.5f,.28f), math::Vec4(.75f,.28f,.21f,1), math::Vec4(1)};
         auto& materials = content.materials;
         auto& models = content.models;
         std::map<std::pair<std::string,std::string>, MaterialTemplateAssetHandle> templates;
@@ -88,7 +88,7 @@ GalleryContent loadGalleryContent(const ApplicationGuiContext& context,
             }
             MaterialAsset::CreateInfo info;
             info.name=names[i]; info.materialTemplate=templates.at(pair);
-            info.parameters={{"tint",colors[i]}, {"surface",glm::vec4(
+            info.parameters={{"tint",colors[i]}, {"surface",math::Vec4(
                 i==7 || i==8?.12f:i==4?.85f:i==10?.7f:.28f,
                 i==4?.85f:i==5?.55f:.08f, .85f, .18f)}};
             if(i>=2 && i<10) info.textures.push_back({"color",textures.at("checker")});

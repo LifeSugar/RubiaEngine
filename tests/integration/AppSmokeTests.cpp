@@ -362,7 +362,7 @@ void validateCullingSystem()
         throw std::runtime_error("different cameras reused a RenderViewId");
     }
     const uint64_t previousRevision = testCamera.gpuDataRevision();
-    testCamera.setPosition(glm::vec3(1.0f, 0.0f, 0.0f));
+    testCamera.setPosition(math::Vec3(1.0f, 0.0f, 0.0f));
     const render::RenderView changedView = testCamera.makeRenderView();
     if (changedView.id != view.id ||
         changedView.gpuDataRevision == previousRevision)
@@ -560,10 +560,10 @@ void validateOfflineMaterialAssets(
     invalidMaterial.name = "Invalid Offline Material";
     invalidMaterial.materialTemplate = content.materialTemplate;
     invalidMaterial.parameters = {
-        {"baseColorFactor", glm::vec4(1.0f)},
-        {"emissiveFactor", glm::vec3(0.0f)},
+        {"baseColorFactor", math::Vec4(1.0f)},
+        {"emissiveFactor", math::Vec3(0.0f)},
         {"metallicFactor", 0.0f},
-        {"roughnessFactor", glm::vec4(1.0f)}
+        {"roughnessFactor", math::Vec4(1.0f)}
     };
     invalidMaterial.textures = {
         {"baseColorTexture", content.defaultTexture},
@@ -1053,8 +1053,8 @@ void AppSmokeTests::runAssetImportTest()
     }
 
     render::Camera frontendCamera;
-    frontendCamera.setPosition(glm::vec3(0.0f, 1.0f, 0.5f));
-    frontendCamera.setRotation(glm::vec3(-60.0f, 0.0f, 0.0f));
+    frontendCamera.setPosition(math::Vec3(0.0f, 1.0f, 0.5f));
+    frontendCamera.setRotation(math::Vec3(-60.0f, 0.0f, 0.0f));
     frontendCamera.setAspect(16.0f / 9.0f);
     frontendCamera.Update();
     const render::RenderFrame frontendFrame = render::buildRenderFrame(
@@ -1242,7 +1242,7 @@ void AppSmokeTests::runRenderTest(
     pipelineMaterial.renderState.alphaClipEnabled = true;
     pipelineMaterial.renderState.doubleSided = true;
     pipelineMaterial.parameters = {
-        {"baseColorFactor", glm::vec4(1.0f)}, {"emissiveFactor", glm::vec3(0.0f)},
+        {"baseColorFactor", math::Vec4(1.0f)}, {"emissiveFactor", math::Vec3(0.0f)},
         {"metallicFactor", 0.0f}, {"roughnessFactor", 1.0f}};
     pipelineMaterial.textures = {
         {"baseColorTexture", app.demoContent.defaultTexture},

@@ -45,12 +45,12 @@ namespace
                 return std::isfinite(typedValue);
             }
             else if constexpr (
-                std::is_same_v<Value, glm::vec2> ||
-                std::is_same_v<Value, glm::vec3> ||
-                std::is_same_v<Value, glm::vec4>)
+                std::is_same_v<Value, math::Vec2> ||
+                std::is_same_v<Value, math::Vec3> ||
+                std::is_same_v<Value, math::Vec4>)
             {
-                for (glm::length_t index = 0;
-                     index < typedValue.length();
+                for (std::size_t index = 0;
+                     index < Value::length();
                      ++index)
                 {
                     if (!std::isfinite(typedValue[index]))
@@ -60,11 +60,11 @@ namespace
                 }
                 return true;
             }
-            else if constexpr (std::is_same_v<Value, glm::mat4>)
+            else if constexpr (std::is_same_v<Value, math::Mat4>)
             {
-                for (glm::length_t column = 0; column < 4; ++column)
+                for (std::size_t column = 0; column < 4; ++column)
                 {
-                    for (glm::length_t row = 0; row < 4; ++row)
+                    for (std::size_t row = 0; row < 4; ++row)
                     {
                         if (!std::isfinite(typedValue[column][row]))
                         {

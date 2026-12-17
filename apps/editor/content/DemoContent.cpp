@@ -241,8 +241,8 @@ DemoContent DemoContentLoader::loadBuiltins(
     materialInfo.name = "Default PBR Material";
     materialInfo.materialTemplate = content.materialTemplate;
     materialInfo.parameters = {
-        {"baseColorFactor", glm::vec4(1.0f)},
-        {"emissiveFactor", glm::vec3(0.0f)},
+        {"baseColorFactor", math::Vec4(1.0f)},
+        {"emissiveFactor", math::Vec3(0.0f)},
         {"metallicFactor", 0.0f},
         {"roughnessFactor", 1.0f}
     };

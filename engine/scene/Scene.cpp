@@ -79,7 +79,7 @@ void Scene::reset() noexcept
 
 void Scene::setLocalTransform(
     uint32_t nodeIndex,
-    const glm::mat4& transform)
+    const math::Mat4& transform)
 {
     if (nodeIndex >= nodes_.size())
     {

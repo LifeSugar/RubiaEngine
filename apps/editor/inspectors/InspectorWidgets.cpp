@@ -228,7 +228,7 @@ bool drawReference(const char* label, const char* value, int id)
     return clicked;
 }
 
-bool drawVec3Control(const char* label, glm::vec3& value, float speed, float resetValue)
+bool drawVec3Control(const char* label, math::Vec3& value, float speed, float resetValue)
 {
     bool changed = false;
     if (beginPropertyRow(label, true))

@@ -88,8 +88,8 @@ void PreparationGallery::run()
         });
         preparation.releasePipelines(warm.ticket);
         populateGalleryScene(app.scene, content);
-        app.camera.setRotation(glm::vec3(-40, 0, 0));
-        app.camera.setPosition(glm::vec3(0, 1.9f, 0) - app.camera.getForwardVector() * 27.0f);
+        app.camera.setRotation(math::Vec3(-40, 0, 0));
+        app.camera.setPosition(math::Vec3(0, 1.9f, 0) - app.camera.getForwardVector() * 27.0f);
         app.camera.setAspect(16.0f / 9.0f);
         app.backend_->guiHost().resizeViewport(1600, 900);
         app.mainLoop(gui);

@@ -43,7 +43,7 @@ class EditorAssetController final
                     uint32_t parent = scene::kInvalidSceneNodeIndex);
     void instantiate(asset::ModelAssetHandle model,
                      uint32_t parent = scene::kInvalidSceneNodeIndex);
-    void setPosition(uint32_t node, glm::vec3 position);
+    void setPosition(uint32_t node, math::Vec3 position);
     void frameScene();
     std::optional<math::Aabb> takeFocus()
     {

@@ -2,8 +2,8 @@
 
 #include "EditorFwd.hpp"
 #include "asset/AssetFwd.hpp"
+#include "math/Vec3.hpp"
 
-#include <glm/vec3.hpp>
 #include <imgui.h>
 
 #include <cstdint>
@@ -47,7 +47,7 @@ void drawMonoProperty(const char* label, const char* value);
 /// Blender/Unreal-style inline Vec3 drag control with R/G/B axis badges.
 /// Clicking an axis badge resets that component to resetValue.
 bool drawVec3Control(const char* label,
-                     glm::vec3& value,
+                     math::Vec3& value,
                      float speed = 0.01f,
                      float resetValue = 0.0f);
 

@@ -5,27 +5,26 @@
 #include <vector>
 #include <array>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
+#include "math/Math.hpp"
 
 namespace rubia::importer::gltf
 {
 
 // ============================================================================
-// GLB / glTF 下游数据结构 —— 基于 GLM 数学库
+// GLB / glTF 下游数据结构 —— 基于 rubia::math 数学库
 // ============================================================================
 
 // ── 顶点 ────────────────────────────────────────────────────────────────────
 // Import-domain data kept independent from the renderer's GPU vertex format.
 // This importer-owned type is intentionally separate from the core Asset layer.
 struct GLBVertex {
-    glm::vec3 position = glm::vec3(0.0f);
-    glm::vec3 normal = glm::vec3(0.0f);
-    glm::vec2 texCoord = glm::vec2(0.0f);
+    math::Vec3 position = math::Vec3(0.0f);
+    math::Vec3 normal = math::Vec3(0.0f);
+    math::Vec2 texCoord = math::Vec2(0.0f);
     /// xyz is the tangent direction; w is the bitangent handedness.
-    glm::vec4 tangent = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-    glm::vec2 texCoord2 = glm::vec2(0.0f);
-    glm::vec4 color = glm::vec4(1.0f);
+    math::Vec4 tangent = math::Vec4(1.0f, 0.0f, 0.0f, 1.0f);
+    math::Vec2 texCoord2 = math::Vec2(0.0f);
+    math::Vec4 color = math::Vec4(1.0f);
 
     std::array<int32_t, 4> boneIds = { -1, -1, -1, -1 };
     std::array<float, 4> boneWeights = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -69,10 +68,10 @@ struct GLBMaterial {
     bool doubleSided = false;
 
     // PBR 因子
-    glm::vec4 baseColorFactor = glm::vec4(1);
-    float     metallicFactor  = 1.0f;
-    float     roughnessFactor = 1.0f;
-    glm::vec3 emissiveFactor  = glm::vec3(0);
+    math::Vec4 baseColorFactor = math::Vec4(1.0f);
+    float      metallicFactor  = 1.0f;
+    float      roughnessFactor = 1.0f;
+    math::Vec3 emissiveFactor  = math::Vec3(0.0f);
 
     // 贴图索引（-1 表示无贴图）
     int baseColorTextureIndex         = -1;
@@ -85,7 +84,7 @@ struct GLBMaterial {
 // ── 场景节点（树形结构） ────────────────────────────────────────────────────
 struct GLBNode {
     std::string name;
-    glm::mat4   localTransform = glm::mat4(1);  // 相对于父节点的变换
+    math::Mat4  localTransform = math::Mat4(1.0f);  // 相对于父节点的变换
 
     std::vector<int> meshIndices;        // 指向 GLBModel::meshes
     std::vector<int> skinIndex;          // 指向 GLBModel::skins（若有）
@@ -99,7 +98,7 @@ struct GLBNode {
 // ── 骨骼蒙皮 ────────────────────────────────────────────────────────────────
 struct GLBSkin {
     std::string          name;
-    std::vector<glm::mat4> inverseBindMatrices;  // 逆绑定矩阵
+    std::vector<math::Mat4> inverseBindMatrices;  // 逆绑定矩阵
     std::vector<int>     jointNodeIndices;       // 指向节点索引
     int                  skeletonRoot = -1;      // 骨架根节点索引
 };
@@ -116,8 +115,8 @@ struct GLBAnimationChannel {
     int                   nodeIndex;      // 目标节点索引
     GLBAnimationPath      path;
     std::vector<float>    timestamps;     // 关键帧时间（秒）
-    std::vector<glm::vec3> vec3Values;    // Translation / Scale
-    std::vector<glm::quat> quatValues;    // Rotation (quaternion)
+    std::vector<math::Vec3> vec3Values;    // Translation / Scale
+    std::vector<math::Quat> quatValues;    // Rotation (quaternion)
     std::vector<float>    weightValues;   // Morph weights
 };
 

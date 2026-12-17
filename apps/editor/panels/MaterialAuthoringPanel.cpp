@@ -54,13 +54,13 @@ asset::MaterialValue initialValue(const asset::MaterialParameterDesc& parameter)
     case asset::MaterialValueType::Float:
         return parameter.name == "roughnessFactor" ? 1.0f : 0.0f;
     case asset::MaterialValueType::Float2:
-        return glm::vec2(0.0f);
+        return math::Vec2(0.0f);
     case asset::MaterialValueType::Float3:
-        return glm::vec3(0.0f);
+        return math::Vec3(0.0f);
     case asset::MaterialValueType::Float4:
-        return glm::vec4(1.0f);
+        return math::Vec4(1.0f);
     case asset::MaterialValueType::Matrix4:
-        return glm::mat4(1.0f);
+        return math::Mat4(1.0f);
     case asset::MaterialValueType::Int:
         return int32_t{0};
     case asset::MaterialValueType::UInt:
@@ -77,7 +77,7 @@ void editValue(const char* label, asset::MaterialValue& value)
         [&](auto& data)
         {
             using T = std::decay_t<decltype(data)>;
-            if constexpr (std::is_same_v<T, glm::vec3>)
+            if constexpr (std::is_same_v<T, math::Vec3>)
             {
                 widgets::drawVec3Control(label, data, 0.01f, 0.0f);
             }
@@ -88,11 +88,11 @@ void editValue(const char* label, asset::MaterialValue& value)
                 {
                     ImGui::DragFloat("##Val", &data, 0.01f);
                 }
-                else if constexpr (std::is_same_v<T, glm::vec2>)
+                else if constexpr (std::is_same_v<T, math::Vec2>)
                 {
                     ImGui::DragFloat2("##Val", &data.x, 0.01f);
                 }
-                else if constexpr (std::is_same_v<T, glm::vec4>)
+                else if constexpr (std::is_same_v<T, math::Vec4>)
                 {
                     ImGui::DragFloat4("##Val", &data.x, 0.01f);
                 }

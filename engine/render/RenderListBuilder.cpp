@@ -55,7 +55,7 @@ RenderList RenderListBuilder::build(
         const asset::MaterialRenderState& renderState =
             materialAsset.renderState();
         const RenderQueue queue = renderQueueFor(renderState);
-        const glm::vec4 viewCenter = view.viewMatrix * glm::vec4(
+        const math::Vec4 viewCenter = view.viewMatrix * math::Vec4(
             candidate.worldBounds.center(),
             1.0f);
         const float viewDepth = -viewCenter.z;

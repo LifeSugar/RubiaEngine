@@ -1,8 +1,8 @@
 #include "core/FrameBindings.hpp"
 #include "math/Frustum.hpp"
+#include "math/Math.hpp"
 #include "render/Camera.hpp"
 
-#include <glm/gtc/matrix_transform.hpp>
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -15,10 +15,10 @@ void require(bool condition, const char* message)
 {
     if (!condition) throw std::runtime_error(message);
 }
-bool close(const glm::mat4& a, const glm::mat4& b)
+bool close(const math::Mat4& a, const math::Mat4& b)
 {
-    for (glm::length_t c = 0; c < 4; ++c)
-        for (glm::length_t r = 0; r < 4; ++r)
+    for (std::size_t c = 0; c < 4; ++c)
+        for (std::size_t r = 0; r < 4; ++r)
             if (std::abs(a[c][r] - b[c][r]) > 0.0001f) return false;
     return true;
 }
@@ -94,11 +94,11 @@ render::CameraGpuData uploaded(const render::FrameBindings& frames,
     std::memcpy(&data, buffer.bytes.data() + sizeof(data) * camera, sizeof(data));
     return data;
 }
-glm::mat4 oldVulkanViewProjection(const render::Camera& camera)
+math::Mat4 oldVulkanViewProjection(const render::Camera& camera)
 {
     const auto& config = camera.getConfig();
-    auto projection = glm::perspective(glm::radians(config.fov), config.aspectRatio,
-                                       config.nearPlane, config.farPlane);
+    auto projection = math::perspective(math::radians(config.fov), config.aspectRatio,
+                                        config.nearPlane, config.farPlane);
     projection[1][1] *= -1.0f;
     return projection * camera.getViewMatrix();
 }
@@ -112,8 +112,8 @@ void run()
     second.setRotation({-17.0f, 51.0f, -11.0f});
     const render::CameraGpuData logical[]{first.getGpuData(), second.getGpuData()};
     require(first.getProjectionMatrix()[1][1] > 0.0f, "Camera must keep logical Y-up projection");
-    const auto nearClip = first.getProjectionMatrix() * glm::vec4{0, 0, -first.getConfig().nearPlane, 1};
-    const auto farClip = first.getProjectionMatrix() * glm::vec4{0, 0, -first.getConfig().farPlane, 1};
+    const auto nearClip = first.getProjectionMatrix() * math::Vec4{0, 0, -first.getConfig().nearPlane, 1};
+    const auto farClip = first.getProjectionMatrix() * math::Vec4{0, 0, -first.getConfig().farPlane, 1};
     require(std::abs(nearClip.z / nearClip.w) < 0.0001f &&
             std::abs(farClip.z / farClip.w - 1.0f) < 0.0001f,
             "logical projection must use zero-to-one depth");
@@ -155,7 +155,7 @@ void run()
     CorrectedDevice general;
     general.convention.correction[1] = 0.25f;
     general.convention.correction[14] = 0.5f;
-    glm::mat4 correction{1.0f};
+    math::Mat4 correction{1.0f};
     correction[0][1] = 0.25f;
     correction[3][2] = 0.5f;
     frames.create(general, 1);
@@ -173,7 +173,7 @@ void run()
             {
                 const auto center = first.getPosition() + depth * first.getForwardVector() +
                     horizontal * first.getRightVector() + vertical * first.getUpVector();
-                const math::Aabb bounds{center - glm::vec3{0.01f}, center + glm::vec3{0.01f}};
+                const math::Aabb bounds{center - math::Vec3{0.01f}, center + math::Vec3{0.01f}};
                 const bool visible = logicalFrustum.intersects(bounds);
                 require(visible == oldFrustum.intersects(bounds),
                         "logical CPU culling must match the former flipped projection");
@@ -181,7 +181,7 @@ void run()
             }
     require(accepted != 0 && rejected != 0, "frustum fixture must exercise both visibility outcomes");
     const auto aboveCenter = first.getPosition() + 5.0f * first.getForwardVector() + first.getUpVector();
-    const auto clip = logical[0].viewProjection * glm::vec4{aboveCenter, 1.0f};
+    const auto clip = logical[0].viewProjection * math::Vec4{aboveCenter, 1.0f};
     require(clip.y / clip.w > 0.0f, "logical screen projection must keep positive Y above center");
 }
 } // namespace

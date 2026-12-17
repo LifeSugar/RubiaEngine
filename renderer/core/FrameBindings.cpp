@@ -44,9 +44,9 @@ void FrameBindings::create(const rhi::Device& device, uint32_t frameCount, uint3
     device_ = &device;
 
     const auto convention = device.clipSpaceConvention();
-    for (glm::length_t column = 0; column < 4; ++column)
+    for (std::size_t column = 0; column < 4; ++column)
     {
-        for (glm::length_t row = 0; row < 4; ++row)
+        for (std::size_t row = 0; row < 4; ++row)
         {
             clipSpaceCorrection_[column][row] = convention.correction[column * 4 + row];
         }
@@ -65,7 +65,7 @@ void FrameBindings::reset() noexcept
     objects_.clear();
     objectCapacity_ = 0;
     device_ = nullptr;
-    clipSpaceCorrection_ = glm::mat4{1.0f};
+    clipSpaceCorrection_ = math::Mat4{1.0f};
 }
 
 void FrameBindings::setCameraData(const CameraGpuData* data, uint32_t count)

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "asset/AssetFwd.hpp"
-
-#include <glm/glm.hpp>
+#include "math/Mat4.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -19,7 +18,7 @@ inline constexpr uint32_t kInvalidModelNodeIndex =
 struct ModelNode
 {
     std::string name;
-    glm::mat4 localTransform{1.0f};
+    math::Mat4 localTransform{1.0f};
     uint32_t parent = kInvalidModelNodeIndex;
     std::vector<MeshAssetHandle> meshes;
 };

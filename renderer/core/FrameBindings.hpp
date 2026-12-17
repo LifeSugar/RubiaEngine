@@ -30,7 +30,7 @@ private:
         bool cameraDirty = false, objectDirty = false;
     };
     const rhi::Device* device_ = nullptr;
-    glm::mat4 clipSpaceCorrection_{1.0f};
+    math::Mat4 clipSpaceCorrection_{1.0f};
     rhi::BindingLayoutRef layout_;
     std::vector<Slot> slots_;
     std::vector<CameraGpuData> cameras_;

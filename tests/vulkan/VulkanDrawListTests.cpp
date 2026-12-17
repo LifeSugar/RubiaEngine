@@ -81,7 +81,7 @@ void runVulkanDrawListTests(const rhi::vulkan::Device &device)
     auto transparentState = asset::makeTransparentMaterialState();
     transparentState.doubleSided = true;
     transparentState.depth.testEnabled = false;
-    auto material = [&](asset::MaterialTemplateAssetHandle handle, glm::vec4 color,
+    auto material = [&](asset::MaterialTemplateAssetHandle handle, math::Vec4 color,
                         asset::MaterialRenderState state) {
         asset::MaterialAsset::CreateInfo info;
         info.name = "Draw material";

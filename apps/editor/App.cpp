@@ -150,8 +150,8 @@ void App::initImGui(const RunConfig& config)
 
 void App::setupCamera()
 {
-    camera.setPosition(glm::vec3(0.0f, 1.0f, 0.5f));
-    camera.setRotation(glm::vec3(-60.0f, 0.0f, 0.0f));
+    camera.setPosition(math::Vec3(0.0f, 1.0f, 0.5f));
+    camera.setRotation(math::Vec3(-60.0f, 0.0f, 0.0f));
     const auto extent = backend_->extent();
     camera.setAspect(
         static_cast<float>(extent.width) /
@@ -195,15 +195,15 @@ void App::drawGui(ApplicationGui& gui)
     if (output.sceneFocus && output.sceneFocus->valid())
     {
         const auto& bounds = *output.sceneFocus;
-        const float radius = std::max(0.01f, glm::length(bounds.extents()));
+        const float radius = std::max(0.01f, math::length(bounds.extents()));
         auto config = camera.getConfig();
-        const float halfVertical = glm::radians(config.fov * 0.5f);
+        const float halfVertical = math::radians(config.fov * 0.5f);
         const float halfHorizontal = std::atan(std::tan(halfVertical) * config.aspectRatio);
         const float distance = radius * 1.2f / std::sin(std::min(halfVertical, halfHorizontal));
         config.nearPlane = std::max(0.001f, radius * 0.001f);
         config.farPlane = std::max(100.0f, distance + radius * 4.0f);
         camera.setConfig(config);
-        camera.setRotation(glm::vec3(-20.0f, 30.0f, 0.0f));
+        camera.setRotation(math::Vec3(-20.0f, 30.0f, 0.0f));
         camera.setPosition(bounds.center() - camera.getForwardVector() * distance);
     }
 }
