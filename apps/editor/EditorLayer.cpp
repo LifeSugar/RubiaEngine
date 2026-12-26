@@ -96,10 +96,10 @@ void EditorLayer::update(const ApplicationGuiContext& context)
 {
     if (!browsed_)
     {
-        assetController_.browse(std::filesystem::path(PROJECT_SOURCE_DIR) / "assets");
+        assetController_.browse(std::filesystem::path(PROJECT_SOURCE_DIR) / "Assets");
         browsed_ = true;
     }
-    assetController_.update(context, selection_);
+    assetController_.update(context.editorContext(), selection_);
 }
 
 ApplicationGuiFrameOutput EditorLayer::draw(const ApplicationGuiContext& context)

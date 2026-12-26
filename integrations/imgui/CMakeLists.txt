@@ -14,7 +14,7 @@ if(TARGET Rubia::ImGuiGlfw)
     target_link_libraries(rubia_imgui_glfw_adapter PUBLIC Rubia::GuiIntegration PRIVATE Rubia::ImGuiGlfw)
 endif()
 
-if(RUBIA_BUILD_VULKAN)
+if(TARGET Rubia::ImGuiVulkan)
     add_library(rubia_imgui_vulkan_adapter STATIC
         VulkanGuiRenderer.cpp
         VulkanGuiRenderer.hpp

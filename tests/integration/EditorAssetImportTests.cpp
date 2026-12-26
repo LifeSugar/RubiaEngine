@@ -16,7 +16,7 @@
 
 namespace rubia::test
 {
-void runEditorAssetImportTests(const editor::ApplicationGuiContext &context,
+void runEditorAssetImportTests(const editor::EditorContext &context,
                                const std::function<void()> &renderFrame, const char* shaderFile)
 {
     const auto require = [](bool value, const char *message) {
@@ -50,7 +50,7 @@ void runEditorAssetImportTests(const editor::ApplicationGuiContext &context,
             std::filesystem::remove_all(path, error);
         }
     } cleanup{directory};
-    const auto source = std::filesystem::path(PROJECT_SOURCE_DIR) / "assets";
+    const auto source = std::filesystem::path(PROJECT_SOURCE_DIR) / "Assets";
     for (const auto *file : {shaderFile, "RenderData.hlsli"})
         std::filesystem::copy_file(source / "shaders" / file, directory / file);
     std::filesystem::copy_file(source / "Models/Suzanne.glb", directory / "model with spaces.glb");
@@ -272,7 +272,7 @@ void AppSmokeTests::runEditorAssetTest()
         gui.attach(context);
         for (const char* shaderFile : {"editor_unlit.hlsl", "editor_unlit.slang"})
         {
-            runEditorAssetImportTests(context, [&] {
+            runEditorAssetImportTests(context.editorContext(), [&] {
                 for (uint32_t attempt = 0; attempt < 32; ++attempt)
                 {
                     app.window.pollEvents();

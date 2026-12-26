@@ -3,6 +3,7 @@
 #include "asset/AssetManager.hpp"
 #include "render/Camera.hpp"
 #include "content/DemoContent.hpp"
+#include "content/TextureReimportQueue.hpp"
 #include "content/ContentLoadStatus.hpp"
 #include "ImGuiLayer.hpp"
 #include "texture/TextureImportRegistry.hpp"
@@ -85,17 +86,6 @@ private:
         DemoContent content;
     };
 
-    struct PreparedTextureReimport
-    {
-        importer::texture::TextureReimportRequest request;
-        importer::texture::TextureImportRecord record;
-        std::filesystem::path stagedPath;
-        asset::TextureAsset replacementAsset;
-        asset::AssetVersion<asset::TextureAsset> baseVersion;
-        asset::AssetDomainId domain;
-        std::string error;
-    };
-
 #ifdef NDEBUG
     static constexpr bool kEnableValidationLayers = false;
 #else
@@ -125,12 +115,7 @@ private:
     std::shared_ptr<PreparedContent> preparedContent_;
     bool preferIntegratedGpu = false;
     bool presentationReconfigureRequested_ = false;
-    std::deque<importer::texture::TextureReimportRequest> pendingTextureReimports_;
-    struct TextureReimportTransaction;
-    std::shared_ptr<TextureReimportTransaction> textureReimportTransaction_;
-    std::future<PreparedTextureReimport> textureReimportFuture_;
-    asset::TextureAssetHandle activeTextureReimport_;
-    std::filesystem::path activeTextureReimportStagedPath_;
+    TextureReimportQueue reimports_;
     double lastFramebufferResizeTime = 0.0;
     static constexpr double kPresentationResizeDebounceSeconds = 0.15;
 

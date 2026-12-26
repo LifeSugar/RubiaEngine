@@ -6,7 +6,7 @@
 
 namespace rubia::asset
 {
-AnyAssetSnapshot AssetManager::captureSnapshot(AnyAssetHandle root) const
+AnyAssetSnapshot AssetManager::captureSnapshot(AnyAssetHandle root, const MaterialAsset* candidate) const
 {
     using Key = std::tuple<size_t, uint32_t, uint32_t>;
     std::map<Key, AnyAssetSnapshot> captured;
@@ -73,7 +73,7 @@ AnyAssetSnapshot AssetManager::captureSnapshot(AnyAssetHandle root) const
                 }
                 else if constexpr (std::is_same_v<Handle, MaterialAssetHandle>)
                 {
-                    const auto& value = material(h);
+                    const auto& value = candidate ? *candidate : material(h);
                     add(value.materialTemplate());
                     for (auto child : value.textures())
                     {

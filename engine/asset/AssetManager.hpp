@@ -57,6 +57,21 @@ public:
         MaterialTemplateAsset::CreateInfo createInfo);
     [[nodiscard]] MaterialAssetHandle createMaterial(
         MaterialAsset::CreateInfo createInfo);
+    class StagedMaterialReplacement
+    {
+    public:
+        [[nodiscard]] const AssetSnapshot<MaterialAsset>& snapshot() const { return snapshot_; }
+    private:
+        friend class AssetManager;
+        AssetVersion<MaterialAsset> expected_;
+        AssetSnapshot<MaterialAsset> snapshot_;
+        MaterialAsset candidate_;
+        bool committed_ = false;
+    };
+    [[nodiscard]] StagedMaterialReplacement stageMaterialReplacement(
+        MaterialAssetHandle handle, MaterialAsset::CreateInfo createInfo);
+    void validateStagedMaterial(const StagedMaterialReplacement&) const;
+    void commitStagedMaterial(StagedMaterialReplacement&) noexcept;
     [[nodiscard]] ValidationReport validateMaterialTemplate(
         const MaterialTemplateAsset::CreateInfo& createInfo) const;
     [[nodiscard]] ValidationReport validateMaterial(
@@ -123,7 +138,8 @@ public:
     void reset() noexcept;
 
 private:
-    AnyAssetSnapshot captureSnapshot(AnyAssetHandle root) const;
+    MaterialAsset compileMaterial(MaterialAsset::CreateInfo createInfo) const;
+    AnyAssetSnapshot captureSnapshot(AnyAssetHandle root, const MaterialAsset* candidate = nullptr) const;
     AssetDomain domain_;
     AssetRegistry<TextureAsset> textures_;
     AssetRegistry<MaterialTemplateAsset> materialTemplates_;

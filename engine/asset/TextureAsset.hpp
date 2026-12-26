@@ -29,6 +29,8 @@ enum class TextureFormat
     BC7UNorm
 };
 
+[[nodiscard]] const char* textureFormatName(TextureFormat format) noexcept;
+
 /// Block layout and color-space capabilities of one engine texture format.
 struct TextureFormatInfo
 {

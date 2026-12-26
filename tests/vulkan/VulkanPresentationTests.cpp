@@ -3,10 +3,12 @@
 #include "vulkan/VulkanResourceDevice.hpp"
 #include "vulkan/VulkanContext.hpp"
 #include "glfw/Window.hpp"
+#include "vulkan_glfw/Surface.hpp"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 namespace
 {
@@ -33,7 +35,20 @@ int main()
         platform::glfw::Window window({320, 240, "Presentation contract test", false});
         rhi::vulkan::VulkanContext::CreateInfo info;
         info.enableValidationLayers = true;
-        rhi::vulkan::VulkanContext context(window, info);
+        rhi::vulkan::VulkanContext context;
+        context.create(info, integration::vulkan_glfw::requiredInstanceExtensions(),
+                       [&](VkInstance instance) {
+                           return integration::vulkan_glfw::createSurface(window, instance);
+                       });
+        // A host such as Qt retains its instance and surface. Exercise this
+        // path even on systems where the Qt SDK has no QVulkanInstance.
+        {
+            rhi::vulkan::VulkanContext attached;
+            attached.attach(context.instance(), context.surface(), info.apiVersion);
+            rhi::vulkan::VulkanContext moved(std::move(attached));
+            require(moved && !attached, "borrowed context move lost the Vulkan handles");
+            moved.reset();
+        }
         rhi::vulkan::VulkanResourceDevice device(context.device());
         // Reject foreign and malformed artifacts before reaching the Vulkan driver.
         for (const auto& artifact : std::vector<ShaderArtifact>{

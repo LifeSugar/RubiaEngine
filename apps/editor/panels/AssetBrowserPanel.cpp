@@ -1,4 +1,5 @@
 #include "panels/AssetBrowserPanel.hpp"
+#include "panels/DragPayloads.hpp"
 
 #include "EditorTheme.hpp"
 #include "asset/AssetManager.hpp"

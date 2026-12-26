@@ -8,9 +8,8 @@ if(RUBIA_BUILD_VULKAN)
     target_link_libraries(VulkanMemoryAllocator INTERFACE Vulkan::Vulkan)
 endif()
 
-# The compatibility Vulkan renderer still owns presentation and GUI integration.
-# Keep GLFW optional for CPU-only builds until those callers finish migrating.
-if(RUBIA_BUILD_VULKAN OR RUBIA_BUILD_APPS)
+# Only the legacy application uses GLFW.
+if(RUBIA_BUILD_APPS)
     find_package(glfw3 CONFIG REQUIRED)
 endif()
 
@@ -96,6 +95,10 @@ if(RUBIA_BUILD_IMPORTERS)
     endif()
 endif()
 
+if(NOT RUBIA_BUILD_APPS AND NOT RUBIA_BUILD_METAL)
+    return()
+endif()
+
 set(IMGUI_DIR "${PROJECT_SOURCE_DIR}/third_party/imgui")
 add_library(rubia_imgui_core STATIC EXCLUDE_FROM_ALL
     "${IMGUI_DIR}/imgui.cpp"
@@ -117,7 +120,7 @@ if(RUBIA_BUILD_METAL)
     include(Metal)
 endif()
 
-if(RUBIA_BUILD_VULKAN OR RUBIA_BUILD_APPS)
+if(RUBIA_BUILD_APPS)
     add_library(rubia_imgui_glfw STATIC
         "${IMGUI_DIR}/backends/imgui_impl_glfw.cpp"
     )
@@ -128,7 +131,7 @@ if(RUBIA_BUILD_VULKAN OR RUBIA_BUILD_APPS)
     target_link_libraries(imgui INTERFACE Rubia::ImGuiGlfw)
 endif()
 
-if(RUBIA_BUILD_VULKAN)
+if(RUBIA_BUILD_APPS)
     add_library(rubia_imgui_vulkan STATIC
         "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
     )

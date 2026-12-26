@@ -1,4 +1,5 @@
 #include "panels/SceneHierarchyPanel.hpp"
+#include "panels/DragPayloads.hpp"
 
 #include "EditorSelection.hpp"
 #include "EditorTheme.hpp"

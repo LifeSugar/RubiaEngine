@@ -1,12 +1,15 @@
 #pragma once
 #include "rubia/ShaderArtifact.hpp"
 
-#include "EditorFwd.hpp"
 #include "asset/AssetFwd.hpp"
 #include "texture/TextureImportSettings.hpp"
 
 #include <filesystem>
 #include <functional>
+
+namespace rubia::asset { class AssetManager; }
+namespace rubia::scene { class Scene; }
+namespace rubia::importer::texture { class TextureImportRegistry; }
 
 namespace rubia::editor
 {

@@ -101,7 +101,4 @@ target_link_libraries(rubia_renderer_vulkan
     PUBLIC
         Rubia::Renderer
         Rubia::RhiVulkan
-        Rubia::PlatformGlfw
-    PRIVATE
-        Rubia::VulkanGlfw
 )

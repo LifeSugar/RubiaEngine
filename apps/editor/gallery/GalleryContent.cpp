@@ -35,10 +35,10 @@ GalleryContent loadGalleryContent(const ApplicationGuiContext& context,
     GalleryContent content;
         editor::EditorAssetController imports;
         editor::EditorSelection selection;
-        imports.update(context, selection);
+        imports.update(context.editorContext(), selection);
         const auto pumpImport = [&] {
             awaitGallery([&] {
-                pump(); imports.update(context, selection);
+                pump(); imports.update(context.editorContext(), selection);
                 return !imports.busy();
             });
 

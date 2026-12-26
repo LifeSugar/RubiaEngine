@@ -52,7 +52,7 @@ void AppSmokeTests::runPreparationGalleryTest()
     config.windowWidth = 1600; config.windowHeight = 900;
     config.windowTitle = "Rubia - Preparation Gallery - Material Atelier";
     config.outputMode = render::OutputMode::Editor;
-    const auto folder = std::filesystem::path(PROJECT_SOURCE_DIR) / "assets/preparation_gallery";
+    const auto folder = std::filesystem::path(PROJECT_SOURCE_DIR) / "Assets/preparation_gallery";
     const auto artifacts = std::filesystem::current_path() / "gallery-results";
     std::filesystem::create_directories(artifacts);
     try

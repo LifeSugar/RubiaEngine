@@ -3,15 +3,14 @@
 #include "vulkan/Device.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
-
-namespace rubia::platform::glfw { class Window; }
 
 namespace rubia::rhi::vulkan
 {
 
-/// Owns the Vulkan instance, surface, device, and optional debug messenger.
+/// Owns the device and optionally the instance / surface pair. No window toolkit dependency.
 class VulkanContext final
 {
 public:
@@ -40,8 +39,7 @@ public:
 
     /// Creates an empty Vulkan context.
     VulkanContext() = default;
-    /// Creates a Vulkan context for the supplied window.
-    VulkanContext(const platform::glfw::Window& window, const CreateInfo& createInfo);
+    using SurfaceFactory = std::function<VkSurfaceKHR(VkInstance)>;
     /// Releases the device, surface, debug messenger, and instance.
     ~VulkanContext();
 
@@ -53,14 +51,17 @@ public:
     /// Replaces this context by taking ownership from another context.
     VulkanContext& operator=(VulkanContext&& other) noexcept;
 
-    /// Creates or replaces all context-level Vulkan resources.
-    void create(const platform::glfw::Window& window, const CreateInfo& createInfo);
+    /// The factory is invoked synchronously. Ownership of its result transfers here.
+    void create(const CreateInfo& createInfo, std::vector<const char*> extensions,
+                const SurfaceFactory& makeSurface);
+    /// Both borrowed handles must outlive this context, including all device work.
+    void attach(VkInstance instance, VkSurfaceKHR surface, uint32_t apiVersion);
     /// Releases all owned Vulkan resources.
     void reset() noexcept;
     /// Waits until the logical device has no pending work.
     void waitIdle() const;
 
-    /// Returns the owned Vulkan instance.
+    /// Returns the active Vulkan instance.
     [[nodiscard]] VkInstance instance() const noexcept { return instance_; }
     /// Returns the window presentation surface.
     [[nodiscard]] VkSurfaceKHR surface() const noexcept { return surface_; }
@@ -80,9 +81,6 @@ private:
     /// Checks that every requested validation layer is available.
     [[nodiscard]] static bool checkValidationLayerSupport(
         const std::vector<std::string>& validationLayers);
-    /// Builds the Vulkan instance extension list for the selected options.
-    [[nodiscard]] static std::vector<const char*> requiredExtensions(
-        bool enableValidationLayers);
     /// Writes validation messages to the diagnostic stream.
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
         VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
@@ -100,7 +98,7 @@ private:
         VkInstance instance,
         VkDebugUtilsMessengerEXT debugMessenger) noexcept;
 
-    /// Root Vulkan instance owned by this context.
+    bool borrowed_ = false;
     VkInstance instance_ = VK_NULL_HANDLE;
     /// Optional validation-layer debug messenger.
     VkDebugUtilsMessengerEXT debugMessenger_ = VK_NULL_HANDLE;

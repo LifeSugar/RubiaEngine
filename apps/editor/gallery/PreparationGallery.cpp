@@ -34,7 +34,7 @@ void PreparationGallery::run()
     config.windowWidth = 1600; config.windowHeight = 900;
     config.windowTitle = "Rubia - Preparation Gallery - Material Atelier";
     config.outputMode = render::OutputMode::Editor;
-    const auto folder = std::filesystem::path(PROJECT_SOURCE_DIR) / "assets/preparation_gallery";
+    const auto folder = std::filesystem::path(PROJECT_SOURCE_DIR) / "Assets/preparation_gallery";
     try
     {
         app.initWindow(config, true);

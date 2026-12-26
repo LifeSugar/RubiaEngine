@@ -1,10 +1,9 @@
 #pragma once
 
 #include "EditorFwd.hpp"
-#include "rubia/ShaderArtifact.hpp"
+#include "EditorContext.hpp"
 #include "content/ContentLoadStatus.hpp"
 #include "texture/TextureImportRegistry.hpp"
-#include "render/ResourcePreparation.hpp"
 
 #include "math/Aabb.hpp"
 #include <optional>
@@ -26,6 +25,11 @@ struct ApplicationGuiContext
     render::ResourcePreparation* preparations = nullptr;
     asset::MaterialAssetHandle defaultModelMaterial;
     ShaderTarget shaderTarget;
+
+    [[nodiscard]] EditorContext editorContext() const
+    {
+        return {assets, scene, preparations, defaultModelMaterial, shaderTarget};
+    }
 };
 
 /// Per-frame GUI decisions consumed before building the scene RenderFrame.

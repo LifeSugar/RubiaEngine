@@ -1,5 +1,6 @@
 #include "backend/VulkanApplicationBackend.hpp"
 
+#include "vulkan_glfw/Surface.hpp"
 #include "imgui/GlfwGuiPlatform.hpp"
 #include "imgui/VulkanGuiRenderer.hpp"
 
@@ -15,7 +16,10 @@ VulkanApplicationBackend::VulkanApplicationBackend(platform::glfw::Window& windo
     rhi::vulkan::VulkanContext::CreateInfo contextInfo;
     contextInfo.enableValidationLayers = config.validation;
     contextInfo.preferIntegratedGpu = config.preferIntegratedGpu;
-    context_.create(window_, contextInfo);
+    context_.create(contextInfo, integration::vulkan_glfw::requiredInstanceExtensions(),
+                    [this](VkInstance instance) {
+                        return integration::vulkan_glfw::createSurface(window_, instance);
+                    });
 
     const auto extent = window_.framebufferExtent();
     rhi::vulkan::VulkanRenderer::CreateInfo rendererInfo;

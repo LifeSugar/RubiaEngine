@@ -1513,7 +1513,7 @@ void AppSmokeTests::runRenderTest(
         asynchronousSettings.basis.uastcQualityLevel = 0;
         asynchronousSettings.zstdLevel = 0;
         asynchronousSettings.transcodeFormat = asset::TextureFormat::BC7UNorm;
-        app.pendingTextureReimports_.push_back(importer::texture::TextureReimportRequest{
+        app.reimports_.enqueue(importer::texture::TextureReimportRequest{
             editorPreviewTexture,
             std::move(asynchronousSettings)});
         app.processPendingTextureReimport();
@@ -1569,7 +1569,7 @@ void AppSmokeTests::runRenderTest(
         const auto stagePath = finalPath.parent_path() / "rubia-reimport-failure-test.ktx2";
         const auto blockerPath = finalPath.parent_path() / "rubia-reimport-parent-blocker.tmp";
         const auto inject = [&](bool badDestination) {
-            editor::App::PreparedTextureReimport candidate;
+            editor::TextureReimportQueue::PreparedTextureReimport candidate;
             candidate.request = {editorPreviewTexture, app.textureImports.find(editorPreviewTexture)->settings};
             candidate.record = *app.textureImports.find(editorPreviewTexture);
             candidate.baseVersion = app.assetManager.version(editorPreviewTexture);
@@ -1582,15 +1582,15 @@ void AppSmokeTests::runRenderTest(
                 { std::ofstream file(blockerPath); file << "parent is a file"; }
                 candidate.record.cookedPath = blockerPath / "cannot-install.ktx2";
             }
-            app.activeTextureReimport_ = editorPreviewTexture;
-            app.activeTextureReimportStagedPath_ = stagePath;
+            app.reimports_.activeTextureReimport_ = editorPreviewTexture;
+            app.reimports_.activeTextureReimportStagedPath_ = stagePath;
             app.textureImports.markStarted(editorPreviewTexture);
-            std::promise<editor::App::PreparedTextureReimport> promise;
-            app.textureReimportFuture_ = promise.get_future();
+            std::promise<editor::TextureReimportQueue::PreparedTextureReimport> promise;
+            app.reimports_.textureReimportFuture_ = promise.get_future();
             promise.set_value(std::move(candidate));
             app.processPendingTextureReimport(); // Stage CPU candidate without changing registry.
             app.processPendingTextureReimport(); // Admit and attach publication transaction.
-            if (!app.textureReimportTransaction_ || !app.assetManager.isCurrent(originalVersion) ||
+            if (!app.reimports_.textureReimportTransaction_ || !app.assetManager.isCurrent(originalVersion) ||
                 app.renderAssets.texture(editorPreviewTexture).view() != originalView || readBytes(finalPath) != originalFile)
                 throw std::runtime_error("reimport exposed candidate content before publication");
         };
@@ -1602,14 +1602,14 @@ void AppSmokeTests::runRenderTest(
             throw std::runtime_error("cancelled reimport changed live CPU/GPU/file state");
         inject(true);
         const auto failureDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-        while (app.textureReimportTransaction_ && std::chrono::steady_clock::now() < failureDeadline)
+        while (app.reimports_.textureReimportTransaction_ && std::chrono::steady_clock::now() < failureDeadline)
         {
             app.resourcePreparation().advance();
             app.processPendingTextureReimport();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         auto failed = app.textureImports.find(editorPreviewTexture);
-        if (app.textureReimportTransaction_ || failed->reimporting || failed->lastError.empty() ||
+        if (app.reimports_.textureReimportTransaction_ || failed->reimporting || failed->lastError.empty() ||
             failed->revision != importRevision || std::filesystem::exists(stagePath) ||
             !app.assetManager.isCurrent(originalVersion) || app.renderAssets.texture(editorPreviewTexture).view() != originalView ||
             readBytes(finalPath) != originalFile)
@@ -1642,14 +1642,14 @@ void AppSmokeTests::runRenderTest(
         app.renderAssets.acceptPreparation(target);
         app.renderAssets.publishPreparedTexture(retired, target, std::move(siblingImage), std::move(bindings));
         const auto rollbackDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-        while (app.textureReimportTransaction_ && std::chrono::steady_clock::now() < rollbackDeadline)
+        while (app.reimports_.textureReimportTransaction_ && std::chrono::steady_clock::now() < rollbackDeadline)
         {
             app.resourcePreparation().advance();
             app.processPendingTextureReimport();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         failed = app.textureImports.find(editorPreviewTexture);
-        if (app.textureReimportTransaction_ || failed->lastError.find("bindings changed") == std::string::npos ||
+        if (app.reimports_.textureReimportTransaction_ || failed->lastError.find("bindings changed") == std::string::npos ||
             !app.assetManager.isCurrent(originalVersion) || app.renderAssets.texture(editorPreviewTexture).view() != originalView ||
             readBytes(finalPath) != originalFile || std::filesystem::exists(stagePath))
             throw std::runtime_error("GPU publication failure did not roll back installed KTX2");

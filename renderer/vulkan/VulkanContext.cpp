@@ -1,8 +1,5 @@
 #include "vulkan/VulkanContext.hpp"
 
-#include "glfw/Window.hpp"
-#include "vulkan_glfw/Surface.hpp"
-
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
@@ -11,20 +8,14 @@
 namespace rubia::rhi::vulkan
 {
 
-VulkanContext::VulkanContext(
-    const platform::glfw::Window& window,
-    const CreateInfo& createInfo)
-{
-    create(window, createInfo);
-}
-
 VulkanContext::~VulkanContext()
 {
     reset();
 }
 
 VulkanContext::VulkanContext(VulkanContext&& other) noexcept
-    : instance_(std::exchange(other.instance_, VK_NULL_HANDLE)),
+    : borrowed_(std::exchange(other.borrowed_, false)),
+      instance_(std::exchange(other.instance_, VK_NULL_HANDLE)),
       debugMessenger_(std::exchange(other.debugMessenger_, VK_NULL_HANDLE)),
       surface_(std::exchange(other.surface_, VK_NULL_HANDLE)),
       device_(std::move(other.device_)),
@@ -38,6 +29,7 @@ VulkanContext& VulkanContext::operator=(VulkanContext&& other) noexcept
     if (this != &other)
     {
         reset();
+        borrowed_ = std::exchange(other.borrowed_, false);
         instance_ = std::exchange(other.instance_, VK_NULL_HANDLE);
         debugMessenger_ =
             std::exchange(other.debugMessenger_, VK_NULL_HANDLE);
@@ -49,15 +41,21 @@ VulkanContext& VulkanContext::operator=(VulkanContext&& other) noexcept
     return *this;
 }
 
-void VulkanContext::create(
-    const platform::glfw::Window& window,
-    const CreateInfo& createInfo)
+void VulkanContext::attach(VkInstance instance, VkSurfaceKHR surface, uint32_t apiVersion)
 {
-    if (!window)
-    {
-        throw std::invalid_argument(
-            "cannot create a VulkanContext without a window");
-    }
+    if (!instance || !surface)
+        throw std::invalid_argument("invalid external Vulkan instance or surface");
+    VulkanContext replacement;
+    replacement.borrowed_ = true;
+    replacement.instance_ = instance;
+    replacement.surface_ = surface;
+    replacement.device_.create(instance, surface, false, apiVersion);
+    *this = std::move(replacement);
+}
+
+void VulkanContext::create(const CreateInfo& createInfo, std::vector<const char*> extensions,
+                           const SurfaceFactory& makeSurface)
+{
     if (createInfo.enableValidationLayers &&
         !checkValidationLayerSupport(createInfo.validationLayers))
     {
@@ -75,8 +73,11 @@ void VulkanContext::create(
     applicationInfo.engineVersion = createInfo.engineVersion;
     applicationInfo.apiVersion = createInfo.apiVersion;
 
-    const std::vector<const char*> extensions =
-        requiredExtensions(createInfo.enableValidationLayers);
+    if (createInfo.enableValidationLayers)
+        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+#if defined(__APPLE__)
+    extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+#endif
 
     VkInstanceCreateInfo instanceCreateInfo{};
     instanceCreateInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
@@ -120,8 +121,9 @@ void VulkanContext::create(
             createDebugMessenger(replacement.instance_);
     }
 
-    replacement.surface_ =
-        integration::vulkan_glfw::createSurface(window, replacement.instance_);
+    replacement.surface_ = makeSurface(replacement.instance_);
+    if (!replacement.surface_)
+        throw std::runtime_error("failed to create Vulkan presentation surface");
     replacement.device_.create(
         replacement.instance_,
         replacement.surface_,
@@ -138,7 +140,7 @@ void VulkanContext::reset() noexcept
     device_.waitIdle();
     device_.reset();
 
-    if (surface_ != VK_NULL_HANDLE && instance_ != VK_NULL_HANDLE)
+    if (!borrowed_ && surface_ != VK_NULL_HANDLE && instance_ != VK_NULL_HANDLE)
     {
         vkDestroySurfaceKHR(instance_, surface_, nullptr);
     }
@@ -150,11 +152,12 @@ void VulkanContext::reset() noexcept
     }
     debugMessenger_ = VK_NULL_HANDLE;
 
-    if (instance_ != VK_NULL_HANDLE)
+    if (!borrowed_ && instance_ != VK_NULL_HANDLE)
     {
         vkDestroyInstance(instance_, nullptr);
     }
     instance_ = VK_NULL_HANDLE;
+    borrowed_ = false;
     validationLayersEnabled_ = false;
 }
 
@@ -204,21 +207,6 @@ bool VulkanContext::checkValidationLayerSupport(
         }
     }
     return true;
-}
-
-std::vector<const char*> VulkanContext::requiredExtensions(
-    bool enableValidationLayers)
-{
-    std::vector<const char*> extensions =
-        integration::vulkan_glfw::requiredInstanceExtensions();
-    if (enableValidationLayers)
-    {
-        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-    }
-#if defined(__APPLE__)
-    extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-#endif
-    return extensions;
 }
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VulkanContext::debugCallback(

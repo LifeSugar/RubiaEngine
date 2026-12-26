@@ -166,6 +166,38 @@ MaterialTemplateAssetHandle AssetManager::createMaterialTemplate(
 MaterialAssetHandle AssetManager::createMaterial(
     MaterialAsset::CreateInfo createInfo)
 {
+    return materials_.insert(compileMaterial(std::move(createInfo)));
+}
+
+AssetManager::StagedMaterialReplacement AssetManager::stageMaterialReplacement(
+    MaterialAssetHandle handle, MaterialAsset::CreateInfo info)
+{
+    StagedMaterialReplacement staged;
+    staged.expected_ = version(handle);
+    staged.candidate_ = compileMaterial(std::move(info));
+    staged.snapshot_ = std::get<AssetSnapshot<MaterialAsset>>(
+        captureSnapshot(handle, &staged.candidate_));
+    staged.snapshot_.version = materials_.reserveVersion(handle);
+    return staged;
+}
+
+void AssetManager::validateStagedMaterial(const StagedMaterialReplacement& staged) const
+{
+    if (staged.committed_ || staged.snapshot_.domain != domain() || !isCurrent(staged.expected_))
+        throw std::runtime_error("material changed during editing");
+    for (const auto& dep : staged.snapshot_.dependencies->direct)
+        if (!std::visit([this](const auto& snapshot) { return isCurrent(snapshot.version); }, dep))
+            throw std::runtime_error("a material dependency changed during editing");
+}
+
+void AssetManager::commitStagedMaterial(StagedMaterialReplacement& staged) noexcept
+{
+    materials_.commitReserved(staged.expected_, staged.snapshot_.version, staged.candidate_);
+    staged.committed_ = true;
+}
+
+MaterialAsset AssetManager::compileMaterial(MaterialAsset::CreateInfo createInfo) const
+{
     ValidationReport report = validateMaterial(createInfo);
     if (!report.valid())
     {
@@ -291,7 +323,7 @@ MaterialAssetHandle AssetManager::createMaterial(
     compiled.renderState = createInfo.renderState;
     compiled.parameterData = std::move(parameterData);
     compiled.textures = std::move(textures);
-    return materials_.insert(MaterialAsset(std::move(compiled)));
+    return MaterialAsset(std::move(compiled));
 }
 
 ValidationReport AssetManager::validateMaterialTemplate(

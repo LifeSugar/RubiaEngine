@@ -20,9 +20,3 @@ namespace rubia::importer::texture
 {
 class TextureImportRegistry;
 }
-
-namespace rubia::rhi::vulkan
-{
-class VulkanContext;
-class Window;
-}

@@ -168,20 +168,8 @@ void App::drawGui(ApplicationGui& gui)
         &contentLoadStatus_,
         resourcePreparation_.get(), demoContent.defaultMaterial, backend_->shaderTarget()};
     const ApplicationGuiFrameOutput output = gui.draw(context);
-    for (const importer::texture::TextureReimportRequest& request : output.textureReimports)
-    {
-        const bool alreadyQueued = std::any_of(
-            pendingTextureReimports_.begin(),
-            pendingTextureReimports_.end(),
-            [&](const importer::texture::TextureReimportRequest& queued)
-            {
-                return queued.texture == request.texture;
-            });
-        if (!alreadyQueued && activeTextureReimport_ != request.texture)
-        {
-            pendingTextureReimports_.push_back(request);
-        }
-    }
+    for (const auto& request : output.textureReimports)
+        reimports_.enqueue(request);
     if (output.sceneAspectRatio)
     {
         const float aspect = *output.sceneAspectRatio;

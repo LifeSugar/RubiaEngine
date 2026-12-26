@@ -1,24 +1,48 @@
+# Shared by Widgets, the legacy host and headless tests. No UI, window or GPU backend.
+add_library(rubia_editor_core STATIC
+    EditorContext.hpp
+    OrbitCamera.cpp
+    OrbitCamera.hpp
+    EditorSelection.cpp
+    EditorSelection.hpp
+    content/EditorAssetController.cpp
+    content/EditorAssetController.hpp
+    content/EditorImports.hpp
+    content/MaterialTools.hpp
+    content/MaterialTools.cpp
+    content/TextureReimportQueue.cpp
+    content/TextureReimportQueue.hpp
+    content/DemoContent.cpp
+    content/DemoContent.hpp
+)
+add_library(Rubia::EditorCore ALIAS rubia_editor_core)
+target_include_directories(rubia_editor_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(rubia_editor_core PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(rubia_editor_core PUBLIC Rubia::Engine Rubia::Importers rubia_project_options)
+
+if(NOT RUBIA_BUILD_APPS)
+    return()
+endif()
+
 configure_file(EditorBuildInfo.hpp.in generated/EditorBuildInfo.hpp @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${PROJECT_SOURCE_DIR}/assets/branding/rubia-icon-64.png")
-file(READ "${PROJECT_SOURCE_DIR}/assets/branding/rubia-icon-64.png" RUBIA_ICON_HEX HEX)
+    "${PROJECT_SOURCE_DIR}/Assets/branding/rubia-icon-64.png")
+file(READ "${PROJECT_SOURCE_DIR}/Assets/branding/rubia-icon-64.png" RUBIA_ICON_HEX HEX)
 string(REGEX REPLACE "(..)" "0x\\1," RUBIA_ICON_BYTES "${RUBIA_ICON_HEX}")
 configure_file(EditorIconData.hpp.in generated/EditorIconData.hpp @ONLY)
 
-# Editor business code has no graphics-backend or native-window dependency.
-add_library(rubia_editor_core STATIC
+# Legacy front end, including the ImGui context and its injected backends.
+add_library(rubia_editor_gui STATIC
+    ImGuiLayer.cpp
+    ImGuiLayer.hpp
+    panels/DragPayloads.hpp
     ApplicationGui.hpp
     EditorLayer.cpp
     EditorLayer.hpp
     EditorTheme.cpp
     EditorTheme.hpp
-    EditorFwd.hpp
-    EditorSelection.cpp
-    EditorSelection.hpp
     RuntimeGui.cpp
     RuntimeGui.hpp
-    content/EditorAssetController.cpp
-    content/EditorAssetController.hpp
     panels/MaterialAuthoringPanel.cpp
     panels/MaterialAuthoringPanel.hpp
     inspectors/InspectorWidgets.cpp
@@ -45,18 +69,6 @@ add_library(rubia_editor_core STATIC
     panels/TransformPanel.cpp
     panels/TransformPanel.hpp
 )
-add_library(Rubia::EditorCore ALIAS rubia_editor_core)
-target_include_directories(rubia_editor_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_definitions(rubia_editor_core PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(rubia_editor_core PUBLIC
-    Rubia::Engine
-    Rubia::Importers
-    Rubia::ImGuiCore
-    rubia_project_options
-)
-
-# UI context/lifecycle depends only on injected GUI backends.
-add_library(rubia_editor_gui STATIC ImGuiLayer.cpp ImGuiLayer.hpp)
 add_library(Rubia::EditorGui ALIAS rubia_editor_gui)
 target_include_directories(rubia_editor_gui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(rubia_editor_gui PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -70,7 +82,8 @@ add_library(rubia_application_vulkan STATIC
 add_library(Rubia::VulkanApplicationBackend ALIAS rubia_application_vulkan)
 target_include_directories(rubia_application_vulkan PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rubia_application_vulkan PUBLIC
-    Rubia::RendererVulkan Rubia::ImGuiVulkanAdapter Rubia::ImGuiGlfwAdapter)
+    Rubia::RendererVulkan Rubia::PlatformGlfw Rubia::ImGuiVulkanAdapter Rubia::ImGuiGlfwAdapter
+    PRIVATE Rubia::VulkanGlfw)
 
 add_library(rubia_editor STATIC
     App.cpp
@@ -82,8 +95,6 @@ add_library(rubia_editor STATIC
     App.hpp
     AppResize.cpp
     AppTextureReimport.cpp
-    content/DemoContent.cpp
-    content/DemoContent.hpp
 )
 add_library(Rubia::AppRuntime ALIAS rubia_editor)
 target_include_directories(rubia_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -121,7 +132,7 @@ endif()
 # Runtime content is copied as one coherent tree, matching the source layout.
 add_custom_command(TARGET VulkanApp POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${PROJECT_SOURCE_DIR}/assets"
+            "${PROJECT_SOURCE_DIR}/Assets"
             "$<TARGET_FILE_DIR:VulkanApp>/assets"
     COMMENT "Copying runtime assets"
 )

@@ -19,31 +19,6 @@ namespace rubia::editor
 namespace
 {
 
-[[nodiscard]] const char* textureFormatName(asset::TextureFormat format) noexcept
-{
-    switch (format)
-    {
-    case asset::TextureFormat::Undefined:    return "Undefined";
-    case asset::TextureFormat::R8UNorm:      return "R8 UNorm";
-    case asset::TextureFormat::RG8UNorm:     return "RG8 UNorm";
-    case asset::TextureFormat::RGBA8UNorm:   return "RGBA8 UNorm";
-    case asset::TextureFormat::RGBA16Float:  return "RGBA16F";
-    case asset::TextureFormat::RGBA32Float:  return "RGBA32F";
-    case asset::TextureFormat::BC1RGBUNorm:  return "BC1 RGB";
-    case asset::TextureFormat::BC1RGBAUNorm: return "BC1 RGBA";
-    case asset::TextureFormat::BC2UNorm:     return "BC2";
-    case asset::TextureFormat::BC3UNorm:     return "BC3 RGBA";
-    case asset::TextureFormat::BC4UNorm:     return "BC4 R";
-    case asset::TextureFormat::BC4SNorm:     return "BC4 R SNorm";
-    case asset::TextureFormat::BC5UNorm:     return "BC5 RG";
-    case asset::TextureFormat::BC5SNorm:     return "BC5 RG SNorm";
-    case asset::TextureFormat::BC6HUFloat:   return "BC6H UF";
-    case asset::TextureFormat::BC6HSFloat:   return "BC6H SF";
-    case asset::TextureFormat::BC7UNorm:     return "BC7 RGBA";
-    }
-    return "Unknown";
-}
-
 [[nodiscard]] std::string byteSizeName(std::size_t byteSize)
 {
     constexpr double kKiB = 1024.0;
@@ -249,7 +224,7 @@ std::optional<importer::texture::TextureReimportRequest> TextureInspector::draw(
             const std::string dimensions =
                 std::to_string(texture.width()) + " x " + std::to_string(texture.height());
             drawMonoProperty("Dimensions", dimensions.c_str());
-            drawMonoProperty("Format", textureFormatName(texture.format()));
+            drawMonoProperty("Format", asset::textureFormatName(texture.format()));
             drawMonoProperty("Transfer",
                              texture.colorSpace() == asset::TextureColorSpace::Srgb ? "sRGB" : "Linear");
             drawProperty("Mip Levels", static_cast<uint32_t>(texture.mipLevels().size()));

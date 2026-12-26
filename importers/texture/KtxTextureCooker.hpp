@@ -39,6 +39,9 @@ public:
     };
 
     [[nodiscard]] Result cookToFile(const Request& request) const;
+    /// Accept an RGBA8 image decoded from a container at request.inputPath.
+    [[nodiscard]] Result cookDecodedToFile(const Request& request,
+                                           asset::TextureAsset::CreateInfo decoded) const;
 
     [[nodiscard]] asset::TextureAsset::CreateInfo cookAndImport(
         const Request& request,
