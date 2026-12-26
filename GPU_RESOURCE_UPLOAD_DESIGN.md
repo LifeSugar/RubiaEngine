@@ -36,10 +36,10 @@ App 首帧之后启动 CPU 加载
 - [SceneResourcePreparation.hpp](engine/render/SceneResourcePreparation.hpp)
 - [VulkanScenePreparation.hpp](renderer/vulkan/VulkanScenePreparation.hpp)
 - [VulkanScenePreparation.cpp](renderer/vulkan/VulkanScenePreparation.cpp)
-- [AppContentLoading.cpp](apps/editor/AppContentLoading.cpp)
+- [AppContentLoading.cpp](apps/runtime/AppContentLoading.cpp)
 - [RenderAssetCache.hpp](renderer/vulkan/RenderAssetCache.hpp)
 - [UploadContext.hpp](renderer/vulkan/UploadContext.hpp)
-- [AppTextureReimport.cpp](apps/editor/AppTextureReimport.cpp)
+- [TextureReimportQueue.cpp](apps/editor/content/TextureReimportQueue.cpp)
 
 这次迁移解决了“由谁执行”，尚未消除 Demo 加载流程带来的限制：
 
@@ -586,7 +586,7 @@ cache 记录 resident revision 与最高已接受请求版本。同槽位更新�
 
 新对象上传完成后，通用 Texture 发布为受影响材质创建新 descriptor 并共享不可变参数 buffer，
 再集中切换纹理和绑定。旧 Texture / Mesh / Material 交给 Renderer 按帧槽延迟释放。
-整个 advance 必须位于本帧 GUI 和场景命令构建之前。ImGui 预览 registration 同样版本化并退休。
+整个 advance 必须位于本帧 GUI 和场景命令构建之前。Qt 视口只读取已完成发布的资源。
 编辑器文件重导入事务仍保留显式同步及回滚；不声称所有入口都实现了零阻塞更新。
 
 cache 保存已发布材质的纹理 handle 和布局，纹理替换为所有受影响材质创建新 descriptor；

@@ -41,7 +41,8 @@
 | `engine/render` | 相机、场景提取、剔除、排序、准备接口 | RenderFrame 可以在 CPU 上构建；接口不暴露 Vulkan 对象 |
 | `importers` | GLB/glTF、图片/KTX、HLSL/SPIR-V 导入与反射 | 将外部格式转成引擎资产 |
 | `renderer/vulkan` | GPU 资源、上传、Pipeline、命令录制、帧同步 | 消费具体资源与绘制数据，Model 的展开留在 CPU 前端 |
-| `apps/editor` | 窗口应用、主循环、编辑器界面、内容工作流 | 组合资产、场景、准备接口与 Renderer；App 本身仍依赖 Vulkan |
+| `apps/editor` | Qt 6 编辑器、资产导入和场景工作流 | EditorCore 与界面分离 |
+| `apps/runtime` | GLFW 主循环、材质展厅、可选调试层 | 运行时直接呈现到窗口 |
 | `tests` | CPU 单测、应用与 GPU 回归、展厅装配 | 用测试理解功能的成功、取消和失败契约 |
 | `Assets` | 模型、Shader、贴图、字体和展厅 | 当前仓库目录名是大写 `Assets`，注意旧说明中的小写路径 |
 
@@ -64,23 +65,11 @@ flowchart TD
 
 ### 只读这三个入口
 
-1. [main.cpp](apps/editor/main.cpp)：区分普通启动、`--editor`、展厅和测试参数。
-2. [EditorApp.cpp](apps/editor/EditorApp.cpp)：看 `makeRunConfig()`，确认编辑器设置 `initializeEmptyScene = true` 与 Editor 输出模式。
-3. [App.cpp](apps/editor/App.cpp)：看 `run()`、`initVulkan()`、`mainLoop()`、`cleanup()`。
+1. [Qt 编辑器入口](apps/editor/qt/main.cpp) 解析场景和资产路径，创建 `Workspace` 和主窗口。
+2. [启动器](apps/runtime/main.cpp) 选择 Qt 编辑器、空运行时或材质展厅。
+3. [运行时](apps/runtime/App.cpp) 创建窗口、后端和可选诊断层。[帧循环](apps/runtime/AppFrameLoop.cpp) 在每帧推进资源准备和内容加载后绘制场景与调试信息。
 
-主循环可压缩为：
-
-```text
-处理窗口事件与 resize
-→ resourcePreparation_.advance()
-→ updateContentLoading()
-→ processPendingTextureReimport()
-→ gui.update() 推进编辑器业务
-→ GUI begin / draw / end
-→ sceneReady ? render(RenderFrame) : renderGui()
-```
-
-`advance()` 即使没有加载任务也要每帧执行，它承担共享上传和准备结果发布。GUI 的 `update()` 推进业务，`draw()` 组织当帧界面；从界面触发导入后，操作通常由后续 update 处理。
+`advance()` 即使没有加载任务也要每帧执行，它承担共享上传和准备结果发布。Qt 编辑会话独立于运行时帧循环。
 
 普通启动不自动加载 Demo。编辑器会准备内置资源和空场景，所以“没有导入模型”和“Renderer 没有任何场景渲染基础设施”是两个不同状态。
 
@@ -188,7 +177,7 @@ Material descriptor 变化 → bind set 1
 
 frame slot 是 CPU 管理的在途帧资源槽；imageIndex 是这次拿到的交换链图像。两者数量和复用节奏可以不同，不能互换使用。
 
-有场景时，先执行带深度的 4× MSAA Scene Pass 并 resolve，再转换为可采样状态。Runtime 通过 Present Pass 输出；Editor 先生成视口输出，再由 GUI 显示。没有场景时可直接走 GUI 输出路径。
+有场景时，先执行带深度的 4× MSAA Scene Pass 并 resolve，再转换为可采样状态。运行时和 Qt 原生视口直接呈现到各自的窗口。离屏测试使用 Editor 输出模式读回像素。运行时无场景时仍可清屏并绘制调试信息。
 
 **检查题：** 同一个 Model 实例化两次时，哪些 CPU/GPU 数据可共享，哪些每个实例不同？
 
@@ -308,7 +297,7 @@ CPU cache 已切换新资源时，GPU 可能还在执行引用旧资源的上一
 
 ### 纹理重导入的完整事务
 
-当前 [AppTextureReimport.cpp](apps/editor/AppTextureReimport.cpp) 将磁盘、CPU 资产和 GPU 发布组合起来：
+当前 [TextureReimportQueue.cpp](apps/editor/content/TextureReimportQueue.cpp) 将磁盘、CPU 资产和 GPU 发布组合起来：
 
 ```text
 后台 cook 临时 KTX2 与候选 TextureAsset
@@ -360,7 +349,7 @@ bash Assets/preparation_gallery/run.sh
 只打开空编辑器：
 
 ```bash
-cd build/debug/apps/editor
+cd build/debug/bin
 ./VulkanApp --editor
 ```
 
@@ -407,7 +396,7 @@ cd build/debug/apps/editor
 | 切换 Shader 后校验失败 | SpirvReflection、ShaderProgram、MaterialTemplateBuilder | 阶段接口、descriptor、Push Constants 与顶点输入是否兼容 |
 | 更新贴图后偶发崩溃 | 发布版本、descriptor 替换、退休容器 | 是否有旧对象提前释放或旧任务过期发布 |
 | 首次绘制卡顿 | PipelinePreparation、DrawListCompiler、PipelineCache | 是否预热正确变体，是否触发同步绘制兜底创建 |
-| resize 后导入状态丢失 | AppResize、GUI bridge、EditorLayer 生命周期 | 是否误把渲染桥重建扩大成编辑器业务 detach |
+| resize 后导入状态丢失 | Qt 视口与 Workspace 生命周期 | 检查尺寸变化是否意外重置了编辑会话 |
 
 这些是排查起点，需要结合日志和状态确认原因，不能直接把现象等同于结论。
 

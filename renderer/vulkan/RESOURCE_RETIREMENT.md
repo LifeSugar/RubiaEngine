@@ -55,12 +55,7 @@ Resize、场景释放和 Renderer 关闭在 device idle 后重置旧命令并清
   `withTextures()` 只写新 descriptor，拒绝原来的 set。真正的参数创建仍分配新 buffer。
 - 纹理发布同步更新受影响材质的驻留依赖版本。准备调度器在依赖完成后再次检查驻留结果，
   避免 Mesh 依赖刷新把已经更新的材质重建一遍、重新分配参数。
-- ImGui 预览按 publication 创建新 registration；旧 registration 交给 Renderer 退休。
-  GUI detach 在 ImGui backend 销毁前调用 `drainRetiredResources()`，确保旧回调仍能访问池。
-  GUI token 应在每帧通过 preview 获取，发布不允许与 GUI/场景命令构建交错。
-- 编辑器文件重导入的旧事务仍显式等待，保留 CPU/文件回滚和返回旧纹理的契约；它也创建
-  新材质绑定并共享参数，但不会将返回给调用方的旧纹理交给异步退休队列。显式 GUI
-  invalidatePreview 同样要求调用方已完成 GPU 使用；普通预览刷新不需要该同步入口。
+- 编辑器纹理重导入在发布边界提交文件、CPU 资产和 GPU 绑定。失败时回滚文件，保留原资源。
 - 当前相关渲染和上传都在同一 graphics queue，发布发生在 `renderFrame()` 外且不与录制交错。
   被替换对象不允许被后续命令重新引用。Cache 的直接 `reset()` 仍要求调用方先完成所有 GPU 使用。
 - 增加其他资源使用队列、可重放旧命令或原地纹理更新时，必须扩展同步及依赖失效规则。
@@ -69,27 +64,14 @@ Resize、场景释放和 Renderer 关闭在 device idle 后重置旧命令并清
 独立使用 `ResourcePreparationService` 的调用方也必须提供退休容器，并负责在 GPU 使用完成后
 清理；容器、Cache 和 Device 的生命周期需要覆盖相应使用期。
 
-## GUI 后端边界
+## 可选运行时调试层
 
-`ImGuiLayer` 只持有 ImGui context 与注入的 `GuiPlatformBackend` / `GuiRendererBackend`。
-平台接口处理输入、帧事件和 DPI；渲染接口处理初始化、NewFrame、绘制数据准备、录制、
-重配与纹理注册。应用入口目前选择 GLFW 平台适配和 `VulkanGuiRenderer`。
-
-`ApplicationGuiRenderBridge` 通过 `GuiRenderHost` 取得视口输出、CPU 帧槽和退休服务，
-通过统一渲染后端注册 `rhi::TextureViewRef`；不直接依赖 Vulkan 或调用 `ImGui_ImplVulkan_*`。
-`VulkanGuiRenderHost` 负责把现有 VulkanRenderer 接到该接口。
-
-`GuiTextureRef` 同时持有 GUI 注册和原始 texture view，token 只供 UI 借用。
-纹理发布或视口输出替换时，旧注册随 GPU 提交延迟退休；新注册分配失败保留原注册。
-关闭或重配 GUI 时，先等待 GPU 并 detach bridge、清空退休注册，再操作后端。
-Vulkan 注册释放会切换到所属 ImGui context；后端关闭后，残留 CPU 注册的 token 失效，
-析构也不会访问已销毁的 descriptor pool。后端关闭仍要求调用方先完成所有 GPU 使用。
+Qt 视口独立管理呈现。只有运行时调试构建且显式请求调试层时，应用才会创建
+`ImGuiLayer` 和 GLFW、Vulkan 适配器。帧循环只传递借用的 `GuiOverlay`。
+重配前先等待 GPU，重配后再刷新调试渲染后端。
 
 图像数量不变时重建 Vulkan GUI pipeline；图像数量改变时重新初始化后端，以更新官方
 ImGui 的绘制缓冲环。所有字体图集维护仍在 prepare 阶段执行，不在已开启的 render pass 内上传。
-
-`Rubia::GuiIntegration` 与 `Rubia::EditorGui` 不链接 Vulkan/GLFW；平台和 Vulkan 适配分开构建。
-OpenGL3、D3D12、Metal 官方源码已按现有 ImGui 提交补齐，尚未接入引擎运行路径。
 
 ## 应用后端入口与运行接口
 
@@ -97,15 +79,9 @@ OpenGL3、D3D12、Metal 官方源码已按现有 ImGui 提交补齐，尚未接�
 `VulkanApplicationBackend`；Direct3D12 / Metal / OpenGL 选择会明确报未实现，不自动回退。
 窗口使用平台层 `platform::glfw::Window`，其尺寸为 `platform::Extent2D`。
 
-`ApplicationBackend` 是应用会话接口：提供帧渲染、呈现重配、场景准备、资源准备宿主、
-GUI 宿主和 GUI 适配器创建。`App.hpp`、`AppFrameLoop.cpp`、`AppResize.cpp` 及内容加载、
-纹理重导入流程不引用原生 Vulkan 类型。帧结果统一使用 `render::RenderResult`。
-后端专用诊断测试显式取得 Vulkan 实现，不通过应用运行接口暴露设备或 command buffer。
-
-`VulkanApplicationBackend` 持有 context、renderer 和 GUI host；尺寸转换发生在该实现内。
-GUI 适配器和资源准备 session 借用后端，会在后端之前销毁。关闭顺序为：取消任务、等待 GPU、
-释放 GUI 注册和 GUI 后端、释放资源准备 session、shutdown renderer、释放驻留资源，
-最后销毁后端设备与窗口。`shutdown()` 停止 renderer，但保留 device 供驻留对象析构。
+应用后端接口负责帧渲染、呈现重配、场景准备和资源准备。调试适配器独立于后端接口。
+关闭时取消任务并等待 GPU，销毁调试层和资源准备会话，停止 renderer，释放驻留资源，
+最后销毁后端设备与窗口。
 
 边界检查禁止运行层重新包含 Vulkan 头文件或使用 `Vk*` 类型；替身后端测试直接运行
 真实 App 帧循环，覆盖 scene / GUI-only 分支、跳帧、重配请求、关闭顺序和未实现 API 拒绝。

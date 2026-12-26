@@ -1,37 +1,26 @@
-# 编辑器启动与内容加载
+# 编辑器内容与运行时加载
 
-本文说明 `VulkanApp --imgui` 的加载流程。默认编辑器的构建、操作和视口生命周期见 [Qt 6 编辑器](../qt/README.md)。
+[Qt 6 编辑器](../qt/README.md) 通过 `Workspace` 管理编辑会话。导入和编辑命令使用 `EditorContext`，通过 `EditorAssetController` 和 `TextureReimportQueue` 推进。场景保存和加载由 `SceneFile` 处理。
 
-启动以 GUI 可以独立运行作为边界。`App::initVulkan()` 只创建
-`VulkanContext` 和基础呈现资源，不读取模型或 shader，不上传场景资源。
-相机设置也独立于 Vulkan 初始化。
+## 运行时执行流程
 
-## 执行流程
-
-1. 创建窗口、设备、交换链、帧命令与同步资源。
-2. 初始化 ImGui 和 GUI bridge，进入主循环。
-3. 正常启动保持空场景；提交首帧或后续帧均不会自动加载 DemoContent。
-
-以下流程仅在显式调用内容加载入口后执行（当前由测试调用）：
-
+1. [运行时](../../runtime/README.md) 创建 GLFW 窗口、设备、交换链、帧命令与同步资源。
+2. 按需创建调试层，进入主循环。空运行时不自动加载模型或着色器。
+3. 展厅通过 `startEmptyScene` 准备默认资源，使用共享导入控制器装配场景并直接呈现。以下异步加载路径由集成测试显式调用。
 4. 工作线程在独立的 `PreparedContent` 中读取 shader、导入模型和解码贴图。
 5. 主线程取得 CPU 结果，调用渲染前端 `makeSceneResourceRequest()` 拆分模型并去重 Mesh，
    再向 renderer 提交只包含具体资源快照的请求，每帧推进准备会话。
 6. Vulkan 后端完成上传和 pipeline 准备后返回 Ready，App 在帧边界启用场景并移交完整的
    AssetManager、Scene、TextureImportRegistry 和 DemoContent。
 
-GUI 只访问主线程的资源。在完成移交之前，资源面板和场景保持为空。
-加载阶段、准备进度、完成信息和错误统一写入现有 Console，不创建加载面板。
-准备进度按约 10% 的里程碑记录，避免每帧刷屏。加载失败不会退出编辑器。
-已移除 RunConfig 的自动加载开关和首帧后触发状态。主循环只推进已发起的准备请求，
-不会主动发起 Demo 加载；GUI 也不提供加载或重试入口。显式加载逻辑保留供测试及后续入口使用。
+主线程在资源就绪后整体移交场景。准备进度按约 10% 的里程碑写入日志。加载失败后可以继续呈现和重试。
 
 ## 职责与接口
 
 - `VulkanRenderer::createPresentation()`：创建无需场景 shader 的基础呈现。
   `operator bool()` 表示基础呈现可用，`sceneReady()` 单独表示场景渲染可用。
-- `renderGui()`：只清理交换链颜色并绘制 GUI；不会执行场景 pass，也不会读取
-  RenderAssetCache。没有场景时，GUI bridge 不注册视口纹理。
+- `renderGui()`：清理交换链颜色并绘制可选调试层，不会执行场景 pass，也不会读取
+  RenderAssetCache。
 - `beginScenePreparation()` / `scenePreparationStatus()`：
   接收 CPU 资源请求并返回阶段、根请求总数、已完成数和错误；不再暴露场景上传提交数。
   请求与状态定义在 `engine/render/SceneResourcePreparation.hpp`，不包含 Vulkan 类型。
@@ -68,7 +57,7 @@ GUI 只访问主线程的资源。在完成移交之前，资源面板和场景�
   材质布局由 GpuMaterialTemplate 持有，每个 GpuMaterial 的 descriptor pool 由通用准备发布。
   Mesh、材质及共享准备资源替换后将旧所有权交给 Renderer；Renderer 组合 FrameContext
   与退休容器，在成功提交后绑定帧槽，在对应 fence 完成后回收。通用纹理更新创建新 descriptor
-  并共享不可变参数 buffer，旧纹理、旧绑定和旧预览 registration 延迟释放；文件重导入的创建与上传也经过异步 Preparation。
+  并共享不可变参数 buffer，旧纹理和旧绑定 延迟释放；文件重导入的创建与上传也经过异步 Preparation。
   详见 [Renderer 资源退休边界](../../../renderer/vulkan/RESOURCE_RETIREMENT.md)。
 - `AppContentLoading.cpp`：管理 Preparing、Uploading、Finalizing、Ready、Failed
   应用状态，负责 CPU 工作线程、提交准备请求、展示状态、结果移交和请求取消。
@@ -101,7 +90,7 @@ GPU 创建、描述符准备、上传与退休复用通用路径；App 不再访
 
 独立版本更新先上传新 GPU 对象，旧缓存继续可用。上传成功后在帧边界发布替换，
 旧 GPU 对象和绑定按提交帧的 fence 延迟回收；普通增量发布不等待整个 GPU 空闲。
-材质引用由 cache 更新，GUI preview 按缓存发布序号刷新 descriptor。
+材质引用由 cache 更新。
 advanceResourcePreparation 必须位于录制/绘制本帧 GUI 和场景之前。
 缓存绑定一个资产 domain；场景发布也记录版本，AssetManager 移交 App 后仍可缓存命中。
 缓存 reset 前必须结束相关准备任务并同步渲染使用；准备 ticket 的 Ready 是历史完成结果，
@@ -127,39 +116,15 @@ staging 页池或大资源分块。
 关闭窗口时先请求 CPU 取消并 join，再等待尚未完成的上传 fence，然后释放
 目标资源、GUI 和 Vulkan。取消检查位于导入阶段之间及贴图解码前；单次文件
 解析或图片解码可以先完成。工作线程从不 detach，也不持有 App 引用。
-EditorApp 保证 App 的清理先于 EditorLayer 日志捕获器的销毁。
 
 ## 使用与验证
 
-同时构建两个前端时，`VulkanApp.exe` 无参数、`--editor` 和 `--editor --empty` 都会启动 Qt 6。
-使用 `--imgui` 进入此文描述的旧编辑器，`--runtime` 启动空场景运行时，
-`--preparation-gallery` 打开资源准备展示。
-如果配置了 `-DRUBIA_BUILD_QT_EDITOR=OFF`，旧入口保留终端菜单，`--editor` 启动 ImGui。
-
-```powershell
-cmake --preset debug-vs -DRUBIA_ENABLE_GPU_TESTS=ON
-cmake --build --preset debug-vs --target VulkanApp
-ctest --test-dir build/debug-vs -C Debug --output-on-failure
-```
-
-GPU 测试默认不注册，避免无图形环境下自动失败。它们也可以直接执行：
-
-以下参数由独立的 `RubiaIntegrationTests` 执行，正式应用不再包含测试入口。
-
-- `--startup-test`：设备本地 buffer/image 上传回读、已有 image 局部更新与未覆盖内容保留、
-  多 mip/数组层/padding/BC7 边缘复制、多操作请求、批次合并与取消、容量与重试、
-  独立贴图上传和 ImGui 预览、Mesh 分批完成与取消、零上传准备和发布失败隔离，
-  以及空 GUI、空场景 resize、CPU 取消、缺失模型、重复请求拒绝、
-  上传取消与重启、Ready 时 resize 与取消、CPU 来源生命周期和上传中关闭。
-- `--render-test` / `--editor-test`：缺失 shader 后的 GUI 和 resize、测试代码发起重试、上传中
-  持续绘制 GUI、完整场景绘制；保留原有贴图替换、重导入及 resize 验证。
-- `--asset-test`：原有 CPU 资源导入与校验。
-
+[测试说明](../../../tests/README.md) 列出了构建选项和命令。启动回归覆盖空窗口呈现、缩放、上传、取消和失败恢复。运行时与离屏渲染回归覆盖版本替换、纹理重导入和像素读回。Qt 编辑器测试单独验证交互、场景往返和视口。
 
 ## 通用资产准备入口
 
 前端使用 `render::ResourcePreparation`，通过 `App::resourcePreparation()` 或
-`ApplicationGuiContext::preparations` 获取；调用 `prepare(assets, handle)` 捕获当前版本，
+`EditorContext::preparations` 获取；调用 `prepare(assets, handle)` 捕获当前版本，
 或 `prepare(snapshot)` 提交已经捕获的不可变快照。接口及 ticket/status/code 定义位于
 `engine/render`，不要求调用方传入 VulkanRenderer、RenderAssetCache 或 Device。
 VulkanResourcePreparationBridge 在应用装配处绑定 renderer/cache，并转发到六类后端 prepare。
@@ -244,7 +209,7 @@ Ready 是这次快照的历史完成结果，不能用旧 ticket 推断缓存当
 磁盘/CPU/GPU 事务式纹理重导入通过可选的 ResourcePublicationTransaction 与准备发布衔接。
 
 验证通过前端接口覆盖六类资源缓存复用、共享订阅及取消、无效 handle、退出释放，
-以及空场景资源准备、已有场景中的 Mesh/Texture 新版本、材质绑定和 GUI 预览更新。
+以及空场景资源准备、已有场景中的 Mesh/Texture 新版本、材质绑定和 GPU 读回。
 
 Material 参数策略通过 App::RunConfig.resourcePreparation 或 VulkanRenderer::CreateInfo.resourcePreparation
 配置，在 Renderer 创建时固定，影响该会话的所有 MaterialPreparation（含场景依赖准备），
@@ -456,7 +421,7 @@ GPU 创建，不重入 Preparation。事务只允许附着到尚未创建且只�
 revision，因此 revision 可能跳号。CPU 资产域、handle 或基准版本改变会阻止旧候选提交。
 这些事务保证运行过程中的提交/失败边界，不是跨进程崩溃恢复日志。
 
-GUI 持续显示 reimporting，直到准备 ticket 终态；成功后按缓存 publication 序号刷新预览。
+重导入状态保持到准备任务结束。成功后更新预览。
 准备容量不足时保留候选重试；失败/取消保留旧内容并清理临时文件。退出时取消准备订阅，
 未完成的 GPU 上传由 UploadService 保活。主线程最终仍执行文件 rename 与元数据交换，
 不等待 GPU idle 或 drain。
@@ -464,70 +429,3 @@ GUI 持续显示 reimporting，直到准备 ticket 终态；成功后按缓存 p
 回归覆盖真实 KTX2 cook → 异步准备 → CPU/GPU 同版本发布、准备期间取消、文件安装失败、
 以及文件安装成功后 GPU 绑定版本冲突触发的磁盘回滚。版本单测验证候选不提前改变 CPU 内容、
 取消版本不重用、普通编辑越过已预留 revision，以及并发编辑导致候选提交失效。
-
-
-## 编辑器外部资产与材质工作流
-
-以 `VulkanApp --editor` 启动。编辑器先准备默认 Shader、材质模板与空场景渲染资源，
-不自动加载 Demo 模型。默认资源准备完成后，外部导入使用当前 AssetManager 做增量注册。
-
-### 使用
-
-1. 在 **Assets** 输入任意本地目录，点击 **Open Directory**；通过文件夹双击、Up、Refresh 浏览。
-   支持 GLB/glTF、HLSL/Slang/SPIR-V、PNG/JPG/JPEG/TGA/BMP/KTX2。目录扫描在后台执行。
-2. 把 GLB/glTF 文件拖到 **Scene Hierarchy** 的场景根或空白处，导入并实例化。
-   拖到已有 SceneNode 上会成为其子节点。也可先双击导入，再从 Models 列表拖入；
-   相同路径、导入设置与文件时间/大小的重复请求复用已导入资产，创建独立场景实例。
-3. 双击 HLSL 或 Slang 前设置 **Shader stage** 和 **Entry point**。VS/PS 可以来自不同文件，
-   也可以是同一个文件的两个入口。HLSL/Slang 每次显式导入都会重新编译，以包含 include/module 的修改。
-   HLSL 与 Slang 均使用 CMake 选定的 Slang 工具链；SPIR-V 二进制导入标记为 legacy。
-   代码生成在后台直接启动 slangc，布局反射使用 Slang SDK，不使用 shell；编译错误显示在 Assets 状态和控制台。
-   编译输出位于临时目录，结束后清理，不覆盖源目录中的文件。
-4. 双击导入贴图；颜色贴图选择 sRGB，法线和数据贴图关闭 sRGB。
-   KTX2 保留容器声明的色彩空间。
-5. 展开 **Create Material**，选 VS/PS → **Build Program**，为每个反射出的 image 选择 sampler
-   → **Generate Material Fields**。参数布局来自反射；编辑参数并通过下拉框或拖放设置每个贴图槽
-   → **Create Material Asset**。Shader 资源布局或 Pipeline 不兼容时显示错误。
-6. 将 Materials 中的材质拖到 SceneNode，或者在 Inspector 的 **Instance material** 中选择。
-   覆盖只影响该实例，不修改共享 Model/Mesh 与原始 GLB 材质。选 **GLB materials** 恢复原材质。
-   Inspector 的 Position 可移动实例。新模型加入后自动取景，Viewport 的 **Frame Scene** 可重新取景。
-
-最小示例：`assets/shaders/editor_unlit.hlsl` 或 `editor_unlit.slang` 与 `RenderData.hlsli` 放在同一目录。
-分别以 Vertex / VSMain、Pixel / PSMain 导入前者；材质将生成一个 tint 参数和一个 colorTexture 槽，
-把 colorTexture 配对到 colorSampler，选择任意已导入的颜色纹理，然后创建并分配材质。
-
-### 调度和发布边界
-
-```text
-Assets / Hierarchy / Inspector：只入队编辑器命令
-  ↓ 下一次主循环，ApplicationGui::update / EditorLayer::update
-EditorAssetController
-  ├─ CPU 导入 worker：文件读取、GLB 解析、贴图解码、Slang 编译与目标布局反射
-  ├─ 主线程：注册 CPU 资产、展开模型的 Mesh 依赖
-  └─ ResourcePreparation::prepare
-       ↓ Resource worker 创建 → UploadService 提交与完成 → 主线程发布 GPU 资源
-     ResourcePreparation::prewarmPipelines
-       ↓ Pipeline worker 创建 → 主线程发布 Pipeline
-     插入 SceneNode / 设置实例材质覆盖
-```
-
-Controller 只接触 CPU 资产与 `render::ResourcePreparation` 接口，无 Vulkan 类型。
-每次主循环最多提交四个根资源请求；QueueFull 保留队列重试。Ready、失败和取消路径均释放 ticket。
-SceneNode 插入、材质覆盖都在资源与 Pipeline 完成后执行。失败保留原场景；已注册的 CPU 资产保留在
-资产窗口供检查，并非整套导入的数据库回滚。退出/GUI detach 取消订阅并回收导入 worker。
-窗口 resize 仅重建 GUI 渲染桥，不 detach 编辑器业务层，已提交的导入和准备任务继续推进。
-
-### 当前支持范围
-
-- 可选择任意路径和 HLSL/Slang 文件，但 shader 仍需符合现有绘制接口：set 0 为 Camera/Object，
-  set 1 为一个材质 UBO 与独立 image/sampler，顶点输入兼容 asset::Vertex，PushConstants 遵守 Draw ABI。
-  参数支持现有 scalar/vector/matrix 类型，纹理数组、多个材质 UBO 等继续由模板验证拒绝。
-- GLB 导入默认保留 glTF PBR 材质。自定义材质目前是整个 SceneNode 实例的覆盖；未增加逐 submesh 编辑。
-- 路径和资产引用仅保留在本次编辑器会话；尚无场景/材质文件保存、目录挂载持久化和自动文件监听。
-  GLB/glTF 外部依赖的变化需要重新导入；主文件时间/大小缓存不是完整的依赖内容哈希。
-- GLB 解析和图片解码在 worker，最终 CPU Mesh/Material/Model 注册和数据整理仍在主线程；
-  尚未实现面向大文件的分帧注册。当前场景上限为 1024 个 submesh draw，超限拒绝新增实例。
-- DXC 进程集成目前为 Windows 实现，支持 60 秒超时并回收子进程；GLB 的动画/蒙皮渲染能力未改变。
-
-`editor-assets-test` 从空场景出发，在含中文和空格的临时外部目录验证浏览、HLSL 多入口编译与反射、
-独立贴图上传、Unlit 材质/PSO、GLB 重复实例化、实例覆盖、取消及编译失败，并实际记录和提交绘制命令。

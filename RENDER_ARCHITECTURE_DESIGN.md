@@ -13,7 +13,7 @@
 当前值得保留的基础：
 
 - `engine/render` 已完成场景提取、裁剪、排序和 RenderFrame 构建。
-- `ResourcePreparation`、`ApplicationGuiRenderBridge` 已提供应用侧窄接口。
+- `ResourcePreparation` 提供资源准备接口，`GuiOverlay` 允许在呈现时附加调试绘制。
 - 资源准备已有不可变快照、版本/依赖校验、请求去重、共享订阅、取消和原子发布。
 - GPU 资源已有成功提交后转交退休批次的机制；Pipeline 缓存已有内容键与所有权语义。
 
@@ -30,7 +30,7 @@
 | `VulkanResourcePreparation` | 共享请求、worker、发布事务、GPU 创建 | Renderer 调度准备，通过 RHI 创建与上传 |
 | `VulkanScenePreparation` | 资源根请求、预热、激活 | Renderer 的 ScenePreparationSession |
 | `FrameDataResources` | Camera/Object 数据与 Vulkan Buffer/Descriptor | FrameBindings + RHI Buffer/BindingSet |
-| `VulkanApplicationGuiRenderBridge` | 资产预览、GUI 注册、原生句柄、退休 | 独立 GUI 适配模块 |
+| `ImGuiDebugOverlay` | 只读运行时统计 | 可选 GLFW 和 Vulkan 适配模块 |
 | `Window` | GLFW 生命周期与 Vulkan surface | 平台窗口 + Vulkan/GLFW 接入适配 |
 
 此外，`Camera.cpp` 的投影矩阵包含 Vulkan Y 翻转；`ShaderAsset` 保存 SPIR-V，反射接口包含 set/binding。仅移除 `Vk*` 类型无法消除这些约定。
@@ -65,7 +65,8 @@ flowchart TD
 | `Rubia::PlatformGlfw` | GLFW | 窗口、输入、事件、尺寸 |
 | `Rubia::ImGuiCore` | ImGui 核心源码 | GUI Context 与组件 |
 | GUI/Surface 适配目标 | 上述必要接口、ImGui 的 GLFW/Vulkan backend | 平台和原生 GPU 接入 |
-| `Rubia::EditorCore` | Engine、Renderer 公共服务、Importers、ImGuiCore | 面板、Inspector、编辑操作 |
+| `Rubia::EditorCore` | Engine、Importers | 选择、相机、导入和编辑操作 |
+| `Rubia::EditorQt` | Qt 6 Widgets、EditorCore、可选 RendererVulkan | 编辑器窗口和视口 |
 | 应用 executable / bootstrap | EditorCore、Renderer、具体后端与适配器 | 选择 Vulkan，组装和销毁对象 |
 
 `engine/render` 继续保存现有前端和应用服务协议，首期不再把 Engine 拆成多个库。Renderer 实现 `ResourcePreparation`；RHI 和 Vulkan 后端都不能反向依赖 Engine。
@@ -83,7 +84,8 @@ rhi/vulkan/                    # 原有低层 Vulkan 实现逐步迁入
 platform/glfw/                 # 窗口和输入
 integrations/imgui/            # GUI Context / 平台 / GPU 适配
 integrations/vulkan_glfw/      # instance extensions / surface 创建
-apps/editor/                   # 编辑器业务及少量 bootstrap
+apps/editor/                   # EditorCore 与 Qt 6 编辑器
+apps/runtime/                  # GLFW 主循环、展厅、可选调试层
 ```
 
 原生访问只允许在 Vulkan 实现、其专用 interop 头、适配模块、bootstrap 和后端测试中出现。不要在通用 RHI 上添加人人可用的 `void* nativeHandle()`。Vulkan 专用 interop 目标可以公开 Vulkan 头，但不能经 Renderer/EditorCore 公共依赖传递。
@@ -248,11 +250,9 @@ MaterialRenderState / PipelineVariantKey / 驻留模板
 
 ### GUI 与原生适配
 
-保留 `ApplicationGuiRenderBridge::currentFrame/preview`。Renderer 输出通用 `TextureOutput { view, extent, revision, colorEncoding }`，适配器将其注册为 GUI token；`ApplicationGuiTexture::textureId` 是 GUI 标识，不是 RHI 资源引用。
+Qt 6 编辑器直接使用原生视口，独立于 GLFW 和 ImGui。运行时可以通过 `RUBIA_ENABLE_IMGUI_DEBUG` 编译调试支持。请求调试层时，`ImGuiLayer` 持有上下文和 GLFW、Vulkan 适配器。Renderer 只借用 `GuiOverlay`，无需接收 `ImDrawData*`。
 
-把现有 ImGuiLayer 的 Context/主题、GLFW backend、Vulkan backend 分成可独立管理的部分。首期继续用现有 ImGui Vulkan backend，由 `ImGuiVulkanAdapter` 实现通用 UI pass 扩展接口。Renderer 不接收 `ImDrawData*`。
-
-适配器提供 GUI draw data 生成后的 `prepare` 阶段，在录制前完成纹理注册、字体/动态纹理更新和资源使用声明。当前仓库的 `imgui_impl_vulkan.cpp` 会在 RenderDrawData 内处理 texture updates，并在 UpdateTexture 内 submit/wait queue；因此必须提前处理这些更新，并在录制入口关闭该隐式路径。首期允许 prepare 通过受控原生接入串行提交并阻塞等待，完成后再返回主帧调度，不把这项开销伪装成异步 RHI 上传，也不为原生提交伪造 CompletionPoint。纹理删除也由适配器在确认 GPU 安全后处理，不能仅以 GUI 帧数推断安全。
+适配器提供 GUI draw data 生成后的 `prepare` 阶段，在录制前完成字体图集维护。当前仓库的 `imgui_impl_vulkan.cpp` 会在 RenderDrawData 内处理 texture updates，并在 UpdateTexture 内 submit/wait queue；因此必须提前处理这些更新，并在录制入口关闭该隐式路径。首期允许 prepare 通过受控原生接入串行提交并阻塞等待，完成后再返回主帧调度，不把这项开销伪装成异步 RHI 上传，也不为原生提交伪造 CompletionPoint。纹理删除也由适配器在确认 GPU 安全后处理，不能仅以 GUI 帧数推断安全。
 
 录制回调只在约定的活动 UI pass 内执行。Vulkan 专用 interop 允许取得该次 pass 的原生命令上下文和兼容信息；不得自行 submit、改目标 layout 或结束 pass。回调后使所有被改写的编码器状态失效，包括 Pipeline、资源/顶点/索引绑定、viewport/scissor、push constants；后续 RHI draw 必须重新设置，不能只清空资源绑定缓存。原生 ImGui pipeline 随 pass 兼容性变化重建。
 

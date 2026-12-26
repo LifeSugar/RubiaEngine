@@ -1,6 +1,6 @@
 # Rubia Editor · Qt 6
 
-`RubiaEditor` 是默认的 Qt 6 Widgets 编辑器。启动时打开空场景。用 **File → Open material study** 打开[材质示例](../../../Assets/Scenes/MaterialStudy.rubia)，在 **Assets → Materials** 双击一个材质就能开始编辑。也可以从 **Add → Suzanne sample** 添加实例，或把 GLB / glTF 文件拖到层级树。
+`RubiaEditor` 是唯一的编辑器，使用 Qt 6 Widgets。启动时打开空场景。用 **File → Open material study** 打开[材质示例](../../../Assets/Scenes/MaterialStudy.rubia)，在 **Assets → Materials** 双击一个材质就能开始编辑。也可以从 **Add → Suzanne sample** 添加实例，或把 GLB / glTF 文件拖到层级树。
 
 ## 构建
 
@@ -31,7 +31,8 @@ cmake --build --preset debug --target run-editor
 
 macOS 的默认构建使用 `macdeployqt` 部署 Qt 框架和平台插件，将 Slang 编译器与运行库一起放入应用包，并进行本地临时签名与校验。着色视口还需要系统中可用的 Vulkan 驱动。对外分发时需另行完成目标平台的依赖部署与签名。
 
-- `qt-debug` 启用 `RUBIA_BUILD_QT_EDITOR`，关闭旧入口 `RUBIA_BUILD_APPS` 和实验性 `RUBIA_BUILD_METAL`。如果同时构建两个应用，`VulkanApp` 不带参数、传入 `--editor` 或 `--editor --empty` 都会启动 Qt 6。`--imgui` 启动旧界面，`--runtime` 和 `--preparation-gallery` 分别启动运行时与展厅。单独构建旧版时可指定 `-DRUBIA_BUILD_QT_EDITOR=OFF`。
+- `qt-debug` 只构建 Qt 编辑器及相关依赖和测试。常规构建中的 `VulkanApp` 无参数、传入 `--editor` 或 `--editor --empty` 都会启动 `RubiaEditor`。关闭 `RUBIA_BUILD_QT_EDITOR` 时，`VulkanApp` 无参数进入运行时，`--editor` 会报告当前构建缺少 Qt 编辑器。
+- `--runtime` 启动空场景运行时，`--preparation-gallery` 打开展厅。ImGui 仅用于[可选运行时调试层](../../runtime/README.md)，默认不构建。
 - 只需 CPU 线框时，在新构建目录配置 `cmake --preset qt-debug -B build/qt-wire -DRUBIA_BUILD_VULKAN=OFF`，再执行 `cmake --build build/qt-wire`。导入器和默认材质仍会使用 Slang。如果机器上有 Vulkan 构建，也可以直接用 `--wireframe` 启动。
 - `--default-layout` 本次跳过布局的读写。平时关闭窗口会保存窗口大小、位置和停靠面板布局。**View** 可重新打开隐藏面板，**Reset layout** 恢复默认排列。
 
@@ -72,7 +73,7 @@ macOS 的默认构建使用 `macdeployqt` 部署 Qt 框架和平台插件，将 
 
 - `Rubia::EditorCore` 提供选择、相机、内容加载、异步导入和场景命令，仅依赖引擎和导入器。`EditorContext` 按次借用场景、资产及可选的资源准备接口。CPU 直接发布需显式开启 `cpuOnly`。
 - `Rubia::EditorQt` 管理 `QMainWindow`、停靠区、撤销栈和事件循环。Windows 和 Linux 通过启用 Vulkan 的 Qt 构建取得 [QVulkanInstance 和窗口表面](https://doc.qt.io/qt-6.5/qvulkaninstance.html)，由 Qt 管理二者的生命周期。macOS 通过 `CAMetalLayer` 创建 MoltenVK 表面。交换链、渲染和上传均使用引擎 Vulkan 后端。
-- `Rubia::EditorGui` 保留旧 ImGui 面板和状态适配。`VulkanApp` 通过独立进程启动 Qt，旧宿主和 Qt 前端分别链接各自的 UI 库。
+- Qt 前端直接使用引擎视口，不链接 GLFW 或 ImGui。运行时通过独立进程启动编辑器。
 - `editor-core-test` 无需 UI 和 GPU。`qt-editor-test` 使用 Qt offscreen 插件验证导入、材质创作和编辑、纹理重导入及回滚、场景往返、错误恢复和布局。可将 `RUBIA_TEST_CAPTURE` 设为绝对路径前缀保存空场景、示例和紧凑窗口截图。
 - 启用 `-DRUBIA_ENABLE_GPU_TESTS=ON` 并重新构建后，`qt-viewport-test` 会打开原生窗口加载示例，验证提交帧和交换链尺寸。`qt-viewport-pixels-test` 另用纹理输出读回 GPU 像素，检查模型、选中框、材质与贴图刷新，以及重开后的像素一致性。设置 `RUBIA_TEST_CAPTURE` 后，还会生成带 `-shaded.png` 后缀的视口图。安装 Vulkan 验证层后，可以在运行测试前设置 `RUBIA_QT_VALIDATION=1`。
 

@@ -26,8 +26,7 @@ Windows：
 ./assets/preparation_gallery/run.ps1
 ```
 
-先完成 `debug-vs` 构建，安装 Vulkan SDK 的 `dxc.exe`。脚本打开已构建的 Debug 编辑器，装配展厅，然后进入正常主循环。
-普通编辑器仍从空场景启动。点击 Hierarchy 的分组可以编辑实例位置和材质。
+先完成 `debug-vs` 构建，安装 Vulkan SDK 的 `dxc.exe`。脚本打开已构建的 Debug 运行时。展厅直接输出至窗口，可按需启用[调试层](../../apps/runtime/README.md)。编辑场景请使用 [Qt 6 编辑器](../../apps/editor/qt/README.md)。
 
 自动回归：
 
@@ -91,7 +90,7 @@ GPU 测试注册需要 `RUBIA_ENABLE_GPU_TESTS=ON`。
 - `group_00.glb` … `group_09.glb`：每组 4 个测试几何体。
 - `environment.glb`：背景平面、墙、展台、文字、玻璃参照物，合为一个顶点色网格。
 - `gallery.hlsl`：10 个入口，引用 `../shaders/RenderData.hlsli`。
-- `apps/editor/gallery/GalleryContent.cpp`：交互展厅与测试共享的场景装配，不是通用场景序列化格式。
+- `apps/runtime/gallery/GalleryContent.cpp`：交互展厅与测试共享的场景装配，不是通用场景序列化格式。
 - `tests/integration/PreparationGalleryTests.cpp`：展厅回归、GPU 读回与报告。
 
 Blender 节点不会自动转换为任意 Rubia HLSL。拖入完整 GLB 得到标准 glTF 材质预览；
