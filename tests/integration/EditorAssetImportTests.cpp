@@ -2,7 +2,6 @@
 #include "backend/VulkanApplicationBackend.hpp"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include "EditorLayer.hpp"
 #include "asset/AssetId.hpp"
 #include "content/EditorAssetController.hpp"
 #include "render/SceneRenderExtractor.hpp"
@@ -10,7 +9,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <imgui.h>
 #include <iostream>
 #include <thread>
 
@@ -236,9 +234,8 @@ namespace rubia::test
 {
 void AppSmokeTests::runEditorAssetTest()
 {
-    editor::EditorLayer gui;
-    editor::App app;
-    editor::App::RunConfig config;
+    runtime::App app;
+    runtime::App::RunConfig config;
     config.outputMode = render::OutputMode::Editor;
     try
     {
@@ -247,14 +244,12 @@ void AppSmokeTests::runEditorAssetTest()
         app.startEmptyScene(config);
         app.setupCamera();
         app.camera.setCullingFlags(render::CullingFlags::None);
-        app.initImGui(config);
-        app.guiRenderBridge.attach(app.backend_->guiHost(), app.renderAssets, app.imguiLayer.rendererBackend());
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
         while (!app.backend_->sceneReady() && std::chrono::steady_clock::now() < deadline)
         {
             app.resourcePreparation().advance();
             app.updateContentLoading();
-            if (app.contentLoadStatus_.state == editor::ContentLoadState::Failed)
+            if (app.contentLoadStatus_.state == runtime::ContentLoadState::Failed)
                 throw std::runtime_error(app.contentLoadStatus_.message);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
@@ -262,39 +257,28 @@ void AppSmokeTests::runEditorAssetTest()
             !app.assetManager.modelHandles().empty())
             throw std::runtime_error(
                 "empty editor bootstrap did not prepare defaults independently of a model");
-        editor::ApplicationGuiContext context{app.assetManager,
-                                              app.scene,
-                                              app.guiRenderBridge,
-                                              &app.textureImports,
-                                              &app.contentLoadStatus_,
-                                              &app.resourcePreparation(),
-                                              app.demoContent.defaultMaterial};
-        gui.attach(context);
+        const editor::EditorContext context{app.assetManager, app.scene, &app.resourcePreparation(),
+                                            app.demoContent.defaultMaterial, app.backend_->shaderTarget()};
         for (const char* shaderFile : {"editor_unlit.hlsl", "editor_unlit.slang"})
         {
-            runEditorAssetImportTests(context.editorContext(), [&] {
+            runEditorAssetImportTests(context, [&] {
                 for (uint32_t attempt = 0; attempt < 32; ++attempt)
                 {
                     app.window.pollEvents();
-                    app.imguiLayer.beginFrame();
-                    app.drawGui(gui);
-                    const auto result = app.backend_->render(app.makeRenderFrame(), app.renderAssets,
-                                                            app.imguiLayer.endFrame());
+                    const auto result = app.backend_->render(app.makeRenderFrame(), app.renderAssets);
                     if (render::needsResize(result))
-                        app.reconfigurePresentation(gui);
+                        app.reconfigurePresentation();
                     if (render::wasSubmitted(result)) return;
                 }
                 throw std::runtime_error("external asset frame did not submit after swapchain retries");
             }, shaderFile);
         }
         if (app.backend_) app.backend_->waitIdle();
-        gui.detach();
         app.cleanup();
     }
     catch (...)
     {
         if (app.backend_) app.backend_->waitIdle();
-        gui.detach();
         app.cleanup();
         throw;
     }

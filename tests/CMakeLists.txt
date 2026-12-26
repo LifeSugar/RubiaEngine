@@ -27,7 +27,11 @@ endif()
 
 if(RUBIA_BUILD_METAL)
     add_executable(metal_dependency_tests metal/MetalDependencyTests.cpp)
-    target_link_libraries(metal_dependency_tests PRIVATE Rubia::ImGuiMetal)
+    target_link_libraries(metal_dependency_tests PRIVATE Rubia::MetalCpp)
+    if(RUBIA_ENABLE_IMGUI_DEBUG)
+        target_compile_definitions(metal_dependency_tests PRIVATE RUBIA_ENABLE_IMGUI_DEBUG)
+        target_link_libraries(metal_dependency_tests PRIVATE Rubia::ImGuiMetal)
+    endif()
     add_test(NAME metal-dependency-test COMMAND metal_dependency_tests)
     set_tests_properties(metal-dependency-test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endif()
@@ -59,7 +63,6 @@ if(RUBIA_BUILD_APPS)
         PRIVATE
             Rubia::VulkanApplicationBackend
             glfw
-            imgui
             KTX::ktx
     )
 
@@ -124,9 +127,6 @@ add_test(NAME presentation-frame-test COMMAND presentation_frame_tests)
 add_executable(frame_pipeline_tests unit/FramePipelineTests.cpp)
 target_link_libraries(frame_pipeline_tests PRIVATE Rubia::Renderer)
 add_test(NAME frame-pipeline-test COMMAND frame_pipeline_tests)
-add_executable(gui_backend_tests unit/GuiBackendTests.cpp)
-target_link_libraries(gui_backend_tests PRIVATE Rubia::GuiIntegration)
-add_test(NAME gui-backend-test COMMAND gui_backend_tests)
 if(RUBIA_BUILD_APPS)
     add_executable(app_backend_tests integration/AppBackendTests.cpp)
     target_link_libraries(app_backend_tests PRIVATE Rubia::AppRuntime glfw)
@@ -135,15 +135,16 @@ if(RUBIA_BUILD_APPS)
     if(TARGET rubia_test_runtime_deps)
         add_dependencies(app_backend_tests rubia_test_runtime_deps)
     endif()
-    add_executable(gui_layer_tests unit/GuiLayerTests.cpp)
-    target_link_libraries(gui_layer_tests PRIVATE Rubia::EditorGui)
-    add_test(NAME gui-layer-test COMMAND gui_layer_tests)
-    if(TARGET rubia_test_runtime_deps)
-        add_dependencies(gui_layer_tests rubia_test_runtime_deps)
+    add_test(NAME runtime-rejects-legacy-editor COMMAND VulkanApp --imgui)
+    set_tests_properties(runtime-rejects-legacy-editor PROPERTIES WILL_FAIL TRUE TIMEOUT 5)
+    if(RUBIA_ENABLE_IMGUI_DEBUG)
+        add_executable(gui_layer_tests unit/GuiLayerTests.cpp)
+        target_link_libraries(gui_layer_tests PRIVATE Rubia::ImGuiLayer)
+        add_test(NAME gui-layer-test COMMAND gui_layer_tests)
+    else()
+        add_test(NAME runtime-rejects-disabled-overlay COMMAND VulkanApp --runtime --debug-overlay)
+        set_tests_properties(runtime-rejects-disabled-overlay PROPERTIES WILL_FAIL TRUE TIMEOUT 5)
     endif()
-    add_executable(editor_theme_tests unit/EditorThemeTests.cpp)
-    target_link_libraries(editor_theme_tests PRIVATE Rubia::EditorGui)
-    add_test(NAME editor-theme-test COMMAND editor_theme_tests)
     add_test(NAME asset-smoke-test
         COMMAND RubiaIntegrationTests --asset-test
     )
@@ -178,10 +179,19 @@ if(RUBIA_BUILD_APPS)
             RUBIA_PIPELINE_TEST_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/shaders")
         add_test(NAME startup-smoke-test COMMAND RubiaIntegrationTests --startup-test)
         add_test(NAME runtime-smoke-test COMMAND RubiaIntegrationTests --render-test)
-        add_test(NAME editor-smoke-test COMMAND RubiaIntegrationTests --editor-test)
+        add_test(NAME offscreen-render-test COMMAND RubiaIntegrationTests --offscreen-test)
         add_test(NAME preparation-gallery-test COMMAND RubiaIntegrationTests --preparation-gallery-test)
         add_test(NAME editor-assets-test COMMAND RubiaIntegrationTests --editor-assets-test)
-        set_tests_properties(preparation-gallery-test startup-smoke-test runtime-smoke-test editor-smoke-test editor-assets-test
+        if(RUBIA_ENABLE_IMGUI_DEBUG)
+            target_compile_definitions(rubia_smoke_tests PRIVATE RUBIA_ENABLE_IMGUI_DEBUG)
+            target_link_libraries(rubia_smoke_tests PRIVATE Rubia::ImGuiCore)
+            add_test(NAME runtime-overlay-test COMMAND RubiaIntegrationTests --overlay-test)
+            set_tests_properties(runtime-overlay-test PROPERTIES
+                WORKING_DIRECTORY "$<TARGET_FILE_DIR:RubiaIntegrationTests>"
+                FAIL_REGULAR_EXPRESSION "validation layer [(]error[)]|Validation Error"
+                RUN_SERIAL TRUE TIMEOUT 180)
+        endif()
+        set_tests_properties(preparation-gallery-test startup-smoke-test runtime-smoke-test offscreen-render-test editor-assets-test
             PROPERTIES WORKING_DIRECTORY "$<TARGET_FILE_DIR:RubiaIntegrationTests>"
             FAIL_REGULAR_EXPRESSION "validation layer [(]error[)]|Validation Error"
             RUN_SERIAL TRUE TIMEOUT 180)

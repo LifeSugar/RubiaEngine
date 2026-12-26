@@ -8,7 +8,7 @@ if(RUBIA_BUILD_VULKAN)
     target_link_libraries(VulkanMemoryAllocator INTERFACE Vulkan::Vulkan)
 endif()
 
-# Only the legacy application uses GLFW.
+# Only the standalone runtime uses GLFW.
 if(RUBIA_BUILD_APPS)
     find_package(glfw3 CONFIG REQUIRED)
 endif()
@@ -95,32 +95,20 @@ if(RUBIA_BUILD_IMPORTERS)
     endif()
 endif()
 
-if(NOT RUBIA_BUILD_APPS AND NOT RUBIA_BUILD_METAL)
-    return()
-endif()
+if(RUBIA_ENABLE_IMGUI_DEBUG)
+    set(IMGUI_DIR "${PROJECT_SOURCE_DIR}/third_party/imgui")
+    add_library(rubia_imgui_core STATIC EXCLUDE_FROM_ALL
+        "${IMGUI_DIR}/imgui.cpp"
+        "${IMGUI_DIR}/imgui_draw.cpp"
+        "${IMGUI_DIR}/imgui_tables.cpp"
+        "${IMGUI_DIR}/imgui_widgets.cpp"
+    )
+    add_library(Rubia::ImGuiCore ALIAS rubia_imgui_core)
+    target_include_directories(rubia_imgui_core PUBLIC "${IMGUI_DIR}")
+    target_compile_options(rubia_imgui_core PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
+    )
 
-set(IMGUI_DIR "${PROJECT_SOURCE_DIR}/third_party/imgui")
-add_library(rubia_imgui_core STATIC EXCLUDE_FROM_ALL
-    "${IMGUI_DIR}/imgui.cpp"
-    "${IMGUI_DIR}/imgui_draw.cpp"
-    "${IMGUI_DIR}/imgui_tables.cpp"
-    "${IMGUI_DIR}/imgui_widgets.cpp"
-)
-add_library(Rubia::ImGuiCore ALIAS rubia_imgui_core)
-target_include_directories(rubia_imgui_core PUBLIC "${IMGUI_DIR}")
-target_compile_options(rubia_imgui_core PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
-)
-
-# Preserve the old link name while callers select narrower targets over time.
-add_library(imgui INTERFACE)
-target_link_libraries(imgui INTERFACE Rubia::ImGuiCore)
-
-if(RUBIA_BUILD_METAL)
-    include(Metal)
-endif()
-
-if(RUBIA_BUILD_APPS)
     add_library(rubia_imgui_glfw STATIC
         "${IMGUI_DIR}/backends/imgui_impl_glfw.cpp"
     )
@@ -128,10 +116,7 @@ if(RUBIA_BUILD_APPS)
     target_include_directories(rubia_imgui_glfw PUBLIC "${IMGUI_DIR}/backends")
     target_compile_definitions(rubia_imgui_glfw PRIVATE GLFW_INCLUDE_NONE)
     target_link_libraries(rubia_imgui_glfw PUBLIC Rubia::ImGuiCore PRIVATE glfw)
-    target_link_libraries(imgui INTERFACE Rubia::ImGuiGlfw)
-endif()
 
-if(RUBIA_BUILD_APPS)
     add_library(rubia_imgui_vulkan STATIC
         "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
     )
@@ -141,5 +126,8 @@ if(RUBIA_BUILD_APPS)
     target_link_libraries(rubia_imgui_vulkan
         PUBLIC Rubia::ImGuiCore Vulkan::Vulkan
     )
-    target_link_libraries(imgui INTERFACE Rubia::ImGuiVulkan)
+endif()
+
+if(RUBIA_BUILD_METAL)
+    include(Metal)
 endif()

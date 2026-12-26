@@ -4,7 +4,7 @@
 #include "Inspector.hpp"
 #include "Viewport.hpp"
 #include "EditorBuildInfo.hpp"
-#include "EditorIconData.hpp"
+#include "AppIcon.hpp"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -132,7 +132,7 @@ MainWindow::MainWindow(Workspace& workspace, bool shaded, bool rememberLayout)
     setObjectName("RubiaEditor");
     setWindowTitle(tr("Untitled Scene — Rubia Editor"));
     QPixmap mark;
-    mark.loadFromData(kEditorIconPng, sizeof(kEditorIconPng));
+    mark.loadFromData(kAppIconPng, sizeof(kAppIconPng));
     setWindowIcon(QIcon(mark));
     QApplication::setWindowIcon(windowIcon());
     setMinimumSize(960, 600);

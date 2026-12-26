@@ -1,6 +1,4 @@
 #include "App.hpp"
-#include "ApplicationGui.hpp"
-#include <imgui.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <algorithm>
@@ -22,40 +20,22 @@ struct State
     bool scene = false;
     int frames = 0, sceneFrames = 0, guiFrames = 0, resizes = 0;
 };
-struct GuiRenderer final : integration::imgui::GuiRendererBackend
+struct Overlay final : runtime::DebugOverlay, render::GuiOverlay
 {
     State& state;
-    bool initialized = false;
-    explicit GuiRenderer(State& state) : state(state) {}
-    void initialize(ImGuiContext*) override
-    { ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures; initialized = true; }
-    void shutdown() noexcept override
+    explicit Overlay(State& state) : state(state) {}
+    ~Overlay() override { state.events.push_back("overlay shutdown"); }
+    const render::GuiOverlay* draw(platform::Extent2D size, const runtime::ContentLoadStatus&,
+                                   std::size_t) override
     {
-        if (initialized)
-        {
-            state.events.push_back("GUI shutdown");
-            ImGui::GetIO().BackendFlags &= ~ImGuiBackendFlags_RendererHasTextures;
-            initialized = false;
-        }
+        require(size.width && size.height, "invalid diagnostics extent");
+        return this;
     }
-    bool ready() const noexcept override { return initialized; }
-    void newFrame() override {}
-    void prepare(ImDrawData* data) override { require(data && data->Valid, "invalid draw data"); }
-    void reconfigure() override { state.events.push_back("GUI reconfigure"); }
-    void record(render::GuiCommandContext&) const override { state.events.push_back("GUI record"); }
-    integration::imgui::GuiTextureRef registerTexture(const rhi::TextureViewRef&) override
-    { throw std::logic_error("test has no sampled viewport"); }
-};
-struct GuiPlatform final : integration::imgui::GuiPlatformBackend
-{
-    void initialize(ImGuiContext*) override {}
-    void shutdown() noexcept override {}
-    void newFrame() override
-    { ImGui::GetIO().DisplaySize = {320, 240}; ImGui::GetIO().DeltaTime = 1.0f / 60; }
-    float contentScale() const override { return 1; }
+    void reconfigure() override { state.events.push_back("overlay resize"); }
+    void record(render::GuiCommandContext&) const override { state.events.push_back("overlay record"); }
 };
 // A non-Vulkan implementation exercises the actual App loop/resize/cleanup.
-struct Backend final : editor::ApplicationBackend, render::ResourcePreparationHost, render::GuiRenderHost
+struct Backend final : runtime::ApplicationBackend, render::ResourcePreparationHost
 {
     State& state;
     bool initialized = true;
@@ -70,7 +50,7 @@ struct Backend final : editor::ApplicationBackend, render::ResourcePreparationHo
     void resize(platform::Extent2D extent) override
     {
         require(extent.width && extent.height, "zero extent reached backend resize");
-        require(!state.events.empty() && state.events.back() == "drain", "resize preceded GUI drain");
+        require(!state.events.empty() && state.events.back() == "idle", "resize preceded idle");
         size = extent; ++state.resizes; state.events.push_back("resize");
     }
     render::RenderResult draw(const render::GuiOverlay* gui)
@@ -94,11 +74,6 @@ struct Backend final : editor::ApplicationBackend, render::ResourcePreparationHo
     void activatePreparedScene() override {}
     void cancelScenePreparation() noexcept override {}
     render::ResourcePreparationHost& preparationHost() noexcept override { return *this; }
-    render::GuiRenderHost& guiHost() noexcept override { return *this; }
-    std::unique_ptr<integration::imgui::GuiRendererBackend> createGuiRenderer() override
-    { return std::make_unique<GuiRenderer>(state); }
-    std::unique_ptr<integration::imgui::GuiPlatformBackend> createGuiPlatform() override
-    { return std::make_unique<GuiPlatform>(); }
     bool canPrepareResources() const noexcept override { return false; }
     render::ResourcePreparationService& resourcePreparationService() override
     { throw std::logic_error("unused preparation service"); }
@@ -111,19 +86,6 @@ struct Backend final : editor::ApplicationBackend, render::ResourcePreparationHo
     void cancelPipelinePreparation(render::PipelinePreparationTicket) override {}
     void releasePipelinePreparation(render::PipelinePreparationTicket) override {}
     void releasePreparedSceneResources() noexcept override {}
-    bool hasViewport() const noexcept override { return false; }
-    render::TextureOutput::Extent outputExtent() const noexcept override { return {size.width, size.height}; }
-    uint32_t currentFrameIndex() const noexcept override { return 0; }
-    uint32_t frameCount() const noexcept override { return 1; }
-    render::TextureOutput viewportOutput(uint32_t) const override { return {}; }
-    void resizeViewport(uint32_t, uint32_t) override {}
-    void retireGuiResource(std::shared_ptr<const void>) override {}
-    void drainGuiResources() override { state.events.push_back("drain"); }
-};
-struct Gui final : editor::ApplicationGui
-{
-    editor::ApplicationGuiFrameOutput draw(const editor::ApplicationGuiContext&) override
-    { ImGui::TextUnformatted("Backend-independent App loop"); return {}; }
 };
 }
 class AppBackendTests
@@ -131,12 +93,13 @@ class AppBackendTests
 public:
     static void run()
     {
+        for (bool diagnostics : {false, true})
         for (bool scene : {false, true})
         {
             State state;
             state.scene = scene;
-            editor::App app;
-            editor::App::RunConfig config;
+            runtime::App app;
+            runtime::App::RunConfig config;
             config.windowWidth = 320; config.windowHeight = 240;
             app.initWindow(config, false);
             state.window = app.window.nativeHandle();
@@ -145,24 +108,28 @@ public:
                 app.backend_->preparationHost(), app.renderAssets);
             app.scene.create({"Test scene", {}});
             app.setupCamera();
-            app.initImGui(config);
-            app.guiRenderBridge.attach(app.backend_->guiHost(), app.renderAssets, app.imguiLayer.rendererBackend());
-            Gui gui;
-            app.mainLoop(gui);
+            if (diagnostics) app.overlay_ = std::make_unique<Overlay>(state);
+            app.mainLoop();
+            require(std::count(state.events.begin(), state.events.end(), "overlay record") ==
+                        (diagnostics ? 4 : 0), "unexpected overlay draw count");
+            require(std::count(state.events.begin(), state.events.end(), "overlay resize") ==
+                        (diagnostics ? 2 : 0), "unexpected overlay resize count");
             require(state.frames == 4 && state.resizes == 2, "frame outcomes did not drive presentation reconfiguration");
             require(state.sceneFrames == (scene ? 4 : 0) && state.guiFrames == (scene ? 0 : 4),
                 "App chose the wrong scene/GUI render path");
             app.cleanup();
-            const auto guiEnd = std::find(state.events.begin(), state.events.end(), "GUI shutdown");
+            const auto overlayEnd = std::find(state.events.begin(), state.events.end(), "overlay shutdown");
             const auto backendEnd = std::find(state.events.begin(), state.events.end(), "backend shutdown");
             const auto deviceEnd = std::find(state.events.begin(), state.events.end(), "backend destroyed");
-            require(guiEnd < backendEnd && backendEnd < deviceEnd, "GUI/renderer/device shutdown order is invalid");
+            require((diagnostics ? overlayEnd < backendEnd : overlayEnd == state.events.end()) &&
+                        backendEnd < deviceEnd && deviceEnd != state.events.end(),
+                    "overlay/renderer/device shutdown order is invalid");
             require(!app.backend_ && !app.resourcePreparation_ && !app.window, "cleanup retained the backend session");
         }
-        for (auto api : {editor::GraphicsApi::Direct3D12, editor::GraphicsApi::Metal, editor::GraphicsApi::OpenGL})
+        for (auto api : {runtime::GraphicsApi::Direct3D12, runtime::GraphicsApi::Metal, runtime::GraphicsApi::OpenGL})
         {
-            editor::App app;
-            editor::App::RunConfig config;
+            runtime::App app;
+            runtime::App::RunConfig config;
             config.graphicsApi = api;
             bool rejected = false;
             try { app.initBackend(config); } catch (const std::runtime_error&) { rejected = true; }

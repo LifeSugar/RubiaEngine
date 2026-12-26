@@ -49,21 +49,21 @@ function(rubia_scan_render_boundaries)
     rubia_assert_source_includes(RhiVulkan "${apple_headers}|GLFW/|imgui|backends/imgui|glm/|asset/|render/|scene/|math/|core/|pipeline/|resources/|passes/" ${RUBIA_BOUNDARY_NATIVE_SOURCES})
     file(GLOB_RECURSE metal_sources "${RUBIA_BOUNDARY_ROOT}/rhi/metal/*.hpp" "${RUBIA_BOUNDARY_ROOT}/rhi/metal/*.cpp" "${RUBIA_BOUNDARY_ROOT}/rhi/metal/*.mm")
     rubia_assert_source_includes(RhiMetal "vulkan/|vk_mem_alloc|GLFW/|imgui|backends/imgui|asset/|render/|scene/|math/|core/|pipeline/|resources/|passes/" ${metal_sources})
-    rubia_assert_source_includes(EditorCore "${native_headers}|Q[A-Z]|Qt[A-Z]|[Ii]m[Gg]ui|ApplicationGui\\.hpp|App\\.hpp|EditorLayer\\.hpp|panels/|inspectors/|qt/|backend/" ${RUBIA_BOUNDARY_EDITOR_SOURCES})
+    rubia_assert_source_includes(EditorCore "${native_headers}|Q[A-Z]|Qt[A-Z]|[Ii]m[Gg]ui|App\\.hpp|panels/|inspectors/|qt/|backend/" ${RUBIA_BOUNDARY_EDITOR_SOURCES})
     file(GLOB_RECURSE editor_qt_sources "${RUBIA_BOUNDARY_ROOT}/apps/editor/qt/*.hpp"
         "${RUBIA_BOUNDARY_ROOT}/apps/editor/qt/*.cpp" "${RUBIA_BOUNDARY_ROOT}/apps/editor/qt/*.mm")
-    rubia_assert_source_includes(EditorQt "[Ii]m[Gg]ui|GLFW/|glfw/|App\\.hpp|ApplicationGui\\.hpp|EditorLayer\\.hpp" ${editor_qt_sources})
+    rubia_assert_source_includes(EditorQt "[Ii]m[Gg]ui|GLFW/|glfw/|App\\.hpp" ${editor_qt_sources})
     rubia_assert_source_includes(PlatformWindow "${apple_headers}|vulkan/|GLFW/" "${RUBIA_BOUNDARY_ROOT}/platform/glfw/Window.hpp")
     file(GLOB_RECURSE app_sources "${RUBIA_BOUNDARY_ROOT}/apps/*.hpp" "${RUBIA_BOUNDARY_ROOT}/apps/*.cpp")
     rubia_assert_source_includes(Application "tests/|[^\"]*Tests\\.hpp" ${app_sources})
     set(application_runtime_sources
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/App.hpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/backend/ApplicationBackend.hpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppFrameLoop.cpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppResize.cpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppContentLoading.cpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppTextureReimport.cpp")
-    rubia_assert_source_includes(AppRuntime "${apple_headers}|backend/Metal|imgui/Metal|vulkan/|GLFW/|imgui_impl_|imgui/Vulkan|backend/Vulkan" ${application_runtime_sources})
+        "${RUBIA_BOUNDARY_ROOT}/apps/runtime/App.hpp"
+        "${RUBIA_BOUNDARY_ROOT}/apps/runtime/backend/ApplicationBackend.hpp"
+        "${RUBIA_BOUNDARY_ROOT}/apps/runtime/AppFrameLoop.cpp"
+        "${RUBIA_BOUNDARY_ROOT}/apps/runtime/AppResize.cpp"
+        "${RUBIA_BOUNDARY_ROOT}/apps/runtime/AppContentLoading.cpp"
+        "${RUBIA_BOUNDARY_ROOT}/apps/runtime/DebugOverlay.hpp")
+    rubia_assert_source_includes(AppRuntime "${apple_headers}|backend/Metal|imgui/Metal|vulkan/|GLFW/|[Ii]m[Gg]ui|backend/Vulkan" ${application_runtime_sources})
     foreach(source IN LISTS application_runtime_sources)
         file(READ "${source}" source_text)
         if(source_text MATCHES "Vk[A-Z][A-Za-z0-9_]*|rhi::vulkan::|VulkanApplicationBackend|MTL::|CA::Metal|rhi::metal::|MetalApplicationBackend")
@@ -72,10 +72,8 @@ function(rubia_scan_render_boundaries)
     endforeach()
     rubia_assert_source_includes(GuiIntegration "${apple_headers}|imgui/Metal|vulkan/|GLFW/|imgui_impl_|backends/imgui|imgui/Vulkan|imgui/Glfw"
         "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/GuiBackend.hpp"
-        "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/ApplicationGuiRenderBridge.hpp"
-        "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/ApplicationGuiRenderBridge.cpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/ImGuiLayer.hpp"
-        "${RUBIA_BOUNDARY_ROOT}/apps/editor/ImGuiLayer.cpp")
+        "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/ImGuiLayer.hpp"
+        "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/ImGuiLayer.cpp")
 endfunction()
 
 function(rubia_absolute_target_sources target output)
@@ -94,14 +92,17 @@ function(rubia_absolute_target_sources target output)
 endfunction()
 
 function(rubia_check_render_boundaries)
-    rubia_assert_target_links(VulkanApp Rubia::AppRuntime Rubia::PreparationGallery)
+    rubia_assert_target_links(VulkanApp Rubia::PreparationGallery)
+    rubia_assert_target_links(RubiaEditor Rubia::EditorQt)
     rubia_assert_target_links(rubia_preparation_gallery Rubia::AppRuntime)
-    rubia_assert_target_links(rubia_editor Rubia::EditorCore Rubia::EditorGui Rubia::PlatformGlfw rubia_project_options Rubia::VulkanApplicationBackend glfw)
+    rubia_assert_target_links(rubia_runtime Rubia::EditorCore Rubia::Renderer Rubia::PlatformGlfw
+        rubia_project_options Rubia::VulkanApplicationBackend glfw
+        Rubia::ImGuiLayer Rubia::ImGuiVulkanAdapter Rubia::ImGuiGlfwAdapter)
+    rubia_assert_target_links(rubia_application_vulkan Rubia::RendererVulkan Rubia::PlatformGlfw Rubia::VulkanGlfw)
     rubia_assert_target_links(rubia_engine rubia_project_options Rubia::ShaderTypes)
     rubia_assert_target_links(rubia_rhi rubia_project_options Rubia::ShaderTypes)
     rubia_assert_target_links(rubia_renderer Rubia::Engine Rubia::Rhi)
-    rubia_assert_target_links(rubia_gui_integration Rubia::Renderer)
-    rubia_assert_target_links(rubia_editor_gui Rubia::EditorCore Rubia::GuiIntegration Rubia::ImGuiCore)
+    rubia_assert_target_links(rubia_imgui_layer Rubia::Engine Rubia::ImGuiCore)
     rubia_assert_target_links(rubia_rhi_vulkan Rubia::Rhi Vulkan::Vulkan VulkanMemoryAllocator rubia_project_options)
     rubia_assert_target_links(rubia_renderer_vulkan Rubia::Renderer Rubia::RhiVulkan)
     rubia_assert_target_links(rubia_editor_core Rubia::Engine Rubia::Importers rubia_project_options)

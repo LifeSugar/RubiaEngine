@@ -5,11 +5,9 @@
 #include "resources/TextureUploadBuilder.hpp"
 #include "resources/RetirementBatch.hpp"
 
-#include "ApplicationGui.hpp"
-#include "RuntimeGui.hpp"
+#include "content/TextureReimportQueue.hpp"
 #include "asset/AssetId.hpp"
 #include "content/DemoContent.hpp"
-#include "render/ApplicationGuiRenderBridge.hpp"
 #include "render/CullingSystem.hpp"
 #include "render/MaterialKey.hpp"
 #include "render/PipelineVariantKey.hpp"
@@ -23,7 +21,9 @@
 #include "vulkan/VulkanUploadService.hpp"
 #include "vulkan/VulkanResourceDevice.hpp"
 
+#ifdef RUBIA_ENABLE_IMGUI_DEBUG
 #include <imgui.h>
+#endif
 #include <ktx.h>
 
 #include <algorithm>
@@ -1000,16 +1000,16 @@ void validateGpuTextureReplacement(rhi::vulkan::VulkanRenderer& renderer,
 
 } // namespace
 
-editor::VulkanApplicationBackend& AppSmokeTests::vulkanBackend(editor::App& app)
+runtime::VulkanApplicationBackend& AppSmokeTests::vulkanBackend(runtime::App& app)
 {
-    auto* backend = dynamic_cast<editor::VulkanApplicationBackend*>(app.backend_.get());
+    auto* backend = dynamic_cast<runtime::VulkanApplicationBackend*>(app.backend_.get());
     if (!backend) throw std::logic_error("test requires the Vulkan backend");
     return *backend;
 }
 
 void AppSmokeTests::runAssetImportTest()
 {
-    editor::App app;
+    runtime::App app;
 
     validateAssetId();
     validateTextureFormats();
@@ -1018,7 +1018,7 @@ void AppSmokeTests::runAssetImportTest()
     validateRenderKeys();
     validateRenderItemComparators();
     validateCullingSystem();
-    const editor::App::RunConfig config{};
+    const runtime::App::RunConfig config{};
     app.demoContent = editor::DemoContentLoader::load(
         app.assetManager,
         app.scene,
@@ -1078,20 +1078,17 @@ void AppSmokeTests::runAssetImportTest()
     }
 }
 
-void AppSmokeTests::runRenderTest()
+void AppSmokeTests::runRenderTest(render::OutputMode mode, bool debugOverlay)
 {
-    editor::App app;
-    editor::RuntimeGui gui;
-    editor::App::RunConfig config;
-    config.resourcePreparation.material.parameterMemory = render::MaterialParameterMemory::HostVisible;
-    runRenderTest(app, config, gui);
-}
+    runtime::App app;
+    runtime::App::RunConfig config;
+    config.outputMode = mode;
+    config.debugOverlay = debugOverlay;
+    if (mode == render::OutputMode::Editor)
+        config.demoContent.textureImportPolicy.generateMipmaps = false;
+    else
+        config.resourcePreparation.material.parameterMemory = render::MaterialParameterMemory::HostVisible;
 
-void AppSmokeTests::runRenderTest(
-    editor::App& app,
-    const editor::App::RunConfig& config,
-    editor::ApplicationGui& gui)
-{
     app.initWindow(config, false);
     app.initBackend(config);
     app.setupCamera();
@@ -1101,73 +1098,86 @@ void AppSmokeTests::runRenderTest(
         throw std::runtime_error("presentation startup unexpectedly depends on scene assets");
     }
     validateKtxTextureImportAndUpload(vulkanBackend(app).context().device());
-    app.initImGui(config);
-    app.guiRenderBridge.attach(app.backend_->guiHost(), app.renderAssets, app.imguiLayer.rendererBackend());
-    editor::ApplicationGuiContext guiContext{
-        app.assetManager,
-        app.scene,
-        app.guiRenderBridge
-    };
-    gui.attach(guiContext);
+    if (bool(app.overlay_) != debugOverlay)
+        throw std::runtime_error("unexpected runtime diagnostics state");
     const auto drawLoadingFrame = [&]
     {
         app.window.pollEvents();
-        app.imguiLayer.beginFrame();
-        app.drawGui(gui);
-        const render::GuiOverlay* drawData = app.imguiLayer.endFrame();
+        const auto* drawData = app.drawOverlay();
+        if (bool(drawData) != debugOverlay)
+            throw std::runtime_error("unexpected runtime diagnostics draw data");
         const auto result = app.backend_->renderGui(drawData);
         if (render::needsResize(result))
         {
-            app.reconfigurePresentation(gui);
+            app.reconfigurePresentation();
         }
     };
     drawLoadingFrame();
-    app.reconfigurePresentation(gui);
+    app.reconfigurePresentation();
     drawLoadingFrame();
+
+#ifdef RUBIA_ENABLE_IMGUI_DEBUG
+    if (bool(ImGui::GetCurrentContext()) != debugOverlay)
+        throw std::runtime_error("runtime created an unexpected ImGui context");
+    if (debugOverlay)
+    {
+        if (ImGui::GetIO().IniFilename || ImGui::GetDrawData()->TotalVtxCount == 0)
+            throw std::runtime_error("diagnostics must draw without persistent layout files");
+        for (bool expectedVisible : {false, true})
+        {
+            ImGui::GetIO().AddKeyEvent(ImGuiKey_F3, true);
+            if (bool(app.drawOverlay()) != expectedVisible)
+                throw std::runtime_error("F3 did not toggle diagnostics");
+            ImGui::GetIO().AddKeyEvent(ImGuiKey_F3, false);
+            if (bool(app.drawOverlay()) != expectedVisible)
+                throw std::runtime_error("F3 release changed diagnostics visibility");
+        }
+    }
+#endif
 
     // A missing resource must leave presentation, resize and retry usable.
     app.contentLoadConfig_ = config.demoContent;
     app.contentLoadConfig_.pbrVertexShader = "__missing_startup_shader__.spv";
     app.startContentLoading();
     auto loadingDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
-    while (app.contentLoadStatus_.state == editor::ContentLoadState::Preparing &&
+    while (app.contentLoadStatus_.state == runtime::ContentLoadState::Preparing &&
         std::chrono::steady_clock::now() < loadingDeadline)
     {
         app.resourcePreparation().advance();
         app.updateContentLoading();
         drawLoadingFrame();
     }
-    if (app.contentLoadStatus_.state != editor::ContentLoadState::Failed ||
+    if (app.contentLoadStatus_.state != runtime::ContentLoadState::Failed ||
         (!app.backend_ || !app.backend_->ready()) || app.backend_->sceneReady() ||
         !app.assetManager.textureHandles().empty())
     {
-        throw std::runtime_error("failed content import did not preserve the empty GUI session");
+        throw std::runtime_error("failed content import did not preserve the empty presentation session");
     }
-    app.reconfigurePresentation(gui);
+    app.reconfigurePresentation();
     drawLoadingFrame();
 
     app.contentLoadConfig_ = config.demoContent;
     app.startContentLoading();
     std::size_t uploadFrames = 0;
     loadingDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
-    while (app.contentLoadStatus_.state != editor::ContentLoadState::Ready &&
+    while (app.contentLoadStatus_.state != runtime::ContentLoadState::Ready &&
         std::chrono::steady_clock::now() < loadingDeadline)
     {
         app.resourcePreparation().advance();
         app.updateContentLoading();
-        if (app.contentLoadStatus_.state == editor::ContentLoadState::Failed)
+        if (app.contentLoadStatus_.state == runtime::ContentLoadState::Failed)
         {
             throw std::runtime_error(app.contentLoadStatus_.message);
         }
-        if (app.contentLoadStatus_.state == editor::ContentLoadState::Ready)
+        if (app.contentLoadStatus_.state == runtime::ContentLoadState::Ready)
         {
             break;
         }
         if (!app.assetManager.textureHandles().empty() || !app.scene.nodes().empty())
         {
-            throw std::runtime_error("partially loaded content leaked into the live GUI");
+            throw std::runtime_error("partially loaded content leaked into the live scene");
         }
-        if (app.contentLoadStatus_.state == editor::ContentLoadState::Uploading)
+        if (app.contentLoadStatus_.state == runtime::ContentLoadState::Uploading)
         {
             ++uploadFrames;
         }
@@ -1175,12 +1185,12 @@ void AppSmokeTests::runRenderTest(
     }
     if (!app.backend_->sceneReady() || uploadFrames == 0)
     {
-        throw std::runtime_error("asynchronous content loading failed to render GUI upload frames");
+        throw std::runtime_error("asynchronous content loading failed to present upload frames");
     }
     const auto pipelineStats = vulkanBackend(app).renderer().pipelineCacheStatistics();
     if (pipelineStats.creations < 2)
         throw std::runtime_error("scene/present creation bypassed the pipeline cache");
-    app.reconfigurePresentation(gui);
+    app.reconfigurePresentation();
     const auto resizedPipelineStats = vulkanBackend(app).renderer().pipelineCacheStatistics();
     if (resizedPipelineStats.creations != pipelineStats.creations ||
         (config.outputMode == render::OutputMode::Runtime &&
@@ -1329,10 +1339,8 @@ void AppSmokeTests::runRenderTest(
     while (std::chrono::steady_clock::now() < incrementalDeadline)
     {
         app.resourcePreparation().advance();
-        app.imguiLayer.beginFrame();
-        app.drawGui(gui);
-        const auto result = app.backend_->render(app.makeRenderFrame(), app.renderAssets, app.imguiLayer.endFrame());
-        if (render::needsResize(result)) app.reconfigurePresentation(gui);
+        const auto result = app.backend_->render(app.makeRenderFrame(), app.renderAssets, app.drawOverlay());
+        if (render::needsResize(result)) app.reconfigurePresentation();
         if (app.resourcePreparation().status(incremental.ticket).state ==
             render::ResourcePreparationState::Ready)
         {
@@ -1366,11 +1374,9 @@ void AppSmokeTests::runRenderTest(
         const auto status = app.resourcePreparation().status(meshUpdate.ticket);
         if (status.state == render::ResourcePreparationState::Failed)
             throw std::runtime_error(status.error);
-        app.imguiLayer.beginFrame();
-        app.drawGui(gui);
         if (render::needsResize(
-                app.backend_->render(app.makeRenderFrame(), app.renderAssets, app.imguiLayer.endFrame())))
-            app.reconfigurePresentation(gui);
+                app.backend_->render(app.makeRenderFrame(), app.renderAssets, app.drawOverlay())))
+            app.reconfigurePresentation();
         if (status.state == render::ResourcePreparationState::Ready)
         {
             meshReady = true;
@@ -1384,7 +1390,7 @@ void AppSmokeTests::runRenderTest(
     // BufferRef retains the retired allocation. Drop this test-only snapshot
     // before the explicit App cleanup destroys the Vulkan allocator below.
     oldVertexBuffer.reset();
-    asset::TextureAssetHandle editorPreviewTexture{};
+    asset::TextureAssetHandle sourceTexture{};
     const std::vector<render::RenderCandidate> previewCandidates =
         render::SceneRenderExtractor{}.extract(app.scene, app.assetManager);
     for (const render::RenderCandidate& candidate : previewCandidates)
@@ -1401,26 +1407,25 @@ void AppSmokeTests::runRenderTest(
             });
         if (texture != material.textures().end())
         {
-            editorPreviewTexture = *texture;
+            sourceTexture = *texture;
             break;
         }
     }
-    if (!editorPreviewTexture)
+    if (!sourceTexture)
     {
         throw std::runtime_error(
             "render test found no uploaded source-backed texture");
     }
     // Scene publication records the same domain/version used by standalone requests,
     // even after the prepared AssetManager has been moved into App.
-    auto cached = app.resourcePreparation().prepare(app.assetManager, editorPreviewTexture);
+    auto cached = app.resourcePreparation().prepare(app.assetManager, sourceTexture);
     if (!cached.accepted() ||
         cached.disposition != render::ResourcePreparationDisposition::CacheHit)
     {
         throw std::runtime_error("scene texture did not participate in versioned cache reuse");
     }
     app.resourcePreparation().release(cached.ticket);
-    auto oldView = app.renderAssets.texture(editorPreviewTexture).view();
-    const auto oldPreview = app.guiRenderBridge.preview(editorPreviewTexture);
+    auto oldView = app.renderAssets.texture(sourceTexture).view();
     struct MaterialBindingBeforeUpdate
     {
         asset::MaterialAssetHandle handle;
@@ -1431,17 +1436,17 @@ void AppSmokeTests::runRenderTest(
     for (const auto& candidate : previewCandidates)
     {
         const auto& textures = app.assetManager.material(candidate.material).textures();
-        if (std::find(textures.begin(), textures.end(), editorPreviewTexture) != textures.end())
+        if (std::find(textures.begin(), textures.end(), sourceTexture) != textures.end())
         {
             const auto& gpu = app.renderAssets.material(candidate.material);
             oldBindings.push_back({candidate.material, gpu.parameterBuffer(), gpu.descriptorSet()});
         }
     }
-    auto updateInfo = cloneTextureCreateInfo(app.assetManager.texture(editorPreviewTexture),
+    auto updateInfo = cloneTextureCreateInfo(app.assetManager.texture(sourceTexture),
                                              "Versioned scene texture replacement");
-    static_cast<void>(app.assetManager.replaceTexture(editorPreviewTexture,
+    static_cast<void>(app.assetManager.replaceTexture(sourceTexture,
                                                       asset::TextureAsset(std::move(updateInfo))));
-    const auto update = app.resourcePreparation().prepare(app.assetManager, editorPreviewTexture);
+    const auto update = app.resourcePreparation().prepare(app.assetManager, sourceTexture);
     if (!update.accepted())
     {
         throw std::runtime_error(update.error);
@@ -1451,23 +1456,11 @@ void AppSmokeTests::runRenderTest(
     while (std::chrono::steady_clock::now() < updateDeadline)
     {
         app.resourcePreparation().advance();
-        // GUI refresh is automatic; this path deliberately does not call invalidatePreview.
-        const auto updatedPreview = app.guiRenderBridge.preview(editorPreviewTexture);
-        if (!updatedPreview)
-        {
-            throw std::runtime_error("updated texture preview disappeared");
-        }
-        app.imguiLayer.beginFrame();
-        app.drawGui(gui);
-        ImGui::Begin("Versioned texture update test");
-        ImGui::Image(ImTextureRef(static_cast<ImTextureID>(updatedPreview.textureId)),
-                     ImVec2(32, 32));
-        ImGui::End();
         const auto drawResult =
-            app.backend_->render(app.makeRenderFrame(), app.renderAssets, app.imguiLayer.endFrame());
+            app.backend_->render(app.makeRenderFrame(), app.renderAssets, app.drawOverlay());
         if (render::needsResize(drawResult))
         {
-            app.reconfigurePresentation(gui);
+            app.reconfigurePresentation();
         }
         const auto state = app.resourcePreparation().status(update.ticket);
         if (state.state == render::ResourcePreparationState::Failed)
@@ -1480,7 +1473,7 @@ void AppSmokeTests::runRenderTest(
             break;
         }
     }
-    if (!updateReady || app.renderAssets.texture(editorPreviewTexture).view() == oldView)
+    if (!updateReady || app.renderAssets.texture(sourceTexture).view() == oldView)
     {
         throw std::runtime_error("versioned scene texture was not replaced");
     }
@@ -1490,18 +1483,20 @@ void AppSmokeTests::runRenderTest(
         if (gpu.parameterBuffer() != before.parameters || gpu.descriptorSet() == before.descriptor)
             throw std::runtime_error("live texture update copied parameters or reused a published set");
     }
-    if (app.guiRenderBridge.preview(editorPreviewTexture).textureId == oldPreview.textureId)
-        throw std::runtime_error("live preview update reused its old descriptor");
     app.resourcePreparation().release(update.ticket);
     // Test snapshots now own RHI resources; release them before App destroys its device.
     oldBindings.clear();
     oldView.reset();
     validateGpuTextureReplacement(vulkanBackend(app).renderer(), app.assetManager,
-                                  app.renderAssets, editorPreviewTexture);
+                                  app.renderAssets, sourceTexture);
     if (config.outputMode == render::OutputMode::Editor)
     {
+        editor::TextureReimportQueue reimports;
+        const auto pumpReimport = [&] {
+            reimports.process(app.assetManager, app.textureImports, &app.resourcePreparation());
+        };
         const importer::texture::TextureImportRecord* before =
-            app.textureImports.find(editorPreviewTexture);
+            app.textureImports.find(sourceTexture);
         if (before == nullptr)
         {
             throw std::runtime_error(
@@ -1513,13 +1508,13 @@ void AppSmokeTests::runRenderTest(
         asynchronousSettings.basis.uastcQualityLevel = 0;
         asynchronousSettings.zstdLevel = 0;
         asynchronousSettings.transcodeFormat = asset::TextureFormat::BC7UNorm;
-        app.reimports_.enqueue(importer::texture::TextureReimportRequest{
-            editorPreviewTexture,
+        reimports.enqueue(importer::texture::TextureReimportRequest{
+            sourceTexture,
             std::move(asynchronousSettings)});
-        app.processPendingTextureReimport();
+        pumpReimport();
 
         const importer::texture::TextureImportRecord* started =
-            app.textureImports.find(editorPreviewTexture);
+            app.textureImports.find(sourceTexture);
         if (started == nullptr || !started->reimporting ||
             started->revision != previousRevision)
         {
@@ -1532,9 +1527,9 @@ void AppSmokeTests::runRenderTest(
         while (std::chrono::steady_clock::now() < deadline)
         {
             app.resourcePreparation().advance();
-            app.processPendingTextureReimport();
+            pumpReimport();
             const importer::texture::TextureImportRecord* current =
-                app.textureImports.find(editorPreviewTexture);
+                app.textureImports.find(sourceTexture);
             if (current == nullptr || !current->reimporting)
             {
                 break;
@@ -1543,7 +1538,7 @@ void AppSmokeTests::runRenderTest(
         }
 
         const importer::texture::TextureImportRecord* after =
-            app.textureImports.find(editorPreviewTexture);
+            app.textureImports.find(sourceTexture);
         if (after == nullptr || after->revision != previousRevision + 1 ||
             !after->lastError.empty() ||
             !std::filesystem::is_regular_file(after->cookedPath))
@@ -1551,15 +1546,15 @@ void AppSmokeTests::runRenderTest(
             throw std::runtime_error(
                 "Editor texture reimport did not commit KTX2, CPU asset, and GPU asset together");
         }
-        const auto committed = app.assetManager.snapshot(editorPreviewTexture);
+        const auto committed = app.assetManager.snapshot(sourceTexture);
         if (app.renderAssets.inspectPreparation(render::preparationTarget(app.renderAssets, committed)).resident != committed.version.contentRevision)
             throw std::runtime_error("reimport CPU/GPU revisions diverged");
 
         // Inject an already cooked candidate to control cancellation and final-file
         // installation failures without relying on encoder or GPU timing.
         const auto finalPath = after->cookedPath;
-        const auto originalVersion = app.assetManager.version(editorPreviewTexture);
-        const auto originalView = app.renderAssets.texture(editorPreviewTexture).view();
+        const auto originalVersion = app.assetManager.version(sourceTexture);
+        const auto originalView = app.renderAssets.texture(sourceTexture).view();
         const auto importRevision = after->revision;
         const auto readBytes = [](const std::filesystem::path& path) {
             std::ifstream stream(path, std::ios::binary);
@@ -1570,11 +1565,11 @@ void AppSmokeTests::runRenderTest(
         const auto blockerPath = finalPath.parent_path() / "rubia-reimport-parent-blocker.tmp";
         const auto inject = [&](bool badDestination) {
             editor::TextureReimportQueue::PreparedTextureReimport candidate;
-            candidate.request = {editorPreviewTexture, app.textureImports.find(editorPreviewTexture)->settings};
-            candidate.record = *app.textureImports.find(editorPreviewTexture);
-            candidate.baseVersion = app.assetManager.version(editorPreviewTexture);
+            candidate.request = {sourceTexture, app.textureImports.find(sourceTexture)->settings};
+            candidate.record = *app.textureImports.find(sourceTexture);
+            candidate.baseVersion = app.assetManager.version(sourceTexture);
             candidate.domain = app.assetManager.domain();
-            candidate.replacementAsset = asset::TextureAsset(cloneTextureCreateInfo(app.assetManager.texture(editorPreviewTexture), "candidate only"));
+            candidate.replacementAsset = asset::TextureAsset(cloneTextureCreateInfo(app.assetManager.texture(sourceTexture), "candidate only"));
             candidate.stagedPath = stagePath;
             { std::ofstream file(stagePath, std::ios::binary); file << "candidate"; }
             if (badDestination)
@@ -1582,36 +1577,36 @@ void AppSmokeTests::runRenderTest(
                 { std::ofstream file(blockerPath); file << "parent is a file"; }
                 candidate.record.cookedPath = blockerPath / "cannot-install.ktx2";
             }
-            app.reimports_.activeTextureReimport_ = editorPreviewTexture;
-            app.reimports_.activeTextureReimportStagedPath_ = stagePath;
-            app.textureImports.markStarted(editorPreviewTexture);
+            reimports.activeTextureReimport_ = sourceTexture;
+            reimports.activeTextureReimportStagedPath_ = stagePath;
+            app.textureImports.markStarted(sourceTexture);
             std::promise<editor::TextureReimportQueue::PreparedTextureReimport> promise;
-            app.reimports_.textureReimportFuture_ = promise.get_future();
+            reimports.textureReimportFuture_ = promise.get_future();
             promise.set_value(std::move(candidate));
-            app.processPendingTextureReimport(); // Stage CPU candidate without changing registry.
-            app.processPendingTextureReimport(); // Admit and attach publication transaction.
-            if (!app.reimports_.textureReimportTransaction_ || !app.assetManager.isCurrent(originalVersion) ||
-                app.renderAssets.texture(editorPreviewTexture).view() != originalView || readBytes(finalPath) != originalFile)
+            pumpReimport(); // Stage CPU candidate without changing registry.
+            pumpReimport(); // Admit and attach publication transaction.
+            if (!reimports.textureReimportTransaction_ || !app.assetManager.isCurrent(originalVersion) ||
+                app.renderAssets.texture(sourceTexture).view() != originalView || readBytes(finalPath) != originalFile)
                 throw std::runtime_error("reimport exposed candidate content before publication");
         };
         inject(false);
-        app.discardTextureReimport();
+        reimports.discard(app.textureImports, &app.resourcePreparation());
         app.resourcePreparation().advance();
         if (std::filesystem::exists(stagePath) || !app.assetManager.isCurrent(originalVersion) ||
-            app.renderAssets.texture(editorPreviewTexture).view() != originalView || readBytes(finalPath) != originalFile)
+            app.renderAssets.texture(sourceTexture).view() != originalView || readBytes(finalPath) != originalFile)
             throw std::runtime_error("cancelled reimport changed live CPU/GPU/file state");
         inject(true);
         const auto failureDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-        while (app.reimports_.textureReimportTransaction_ && std::chrono::steady_clock::now() < failureDeadline)
+        while (reimports.textureReimportTransaction_ && std::chrono::steady_clock::now() < failureDeadline)
         {
             app.resourcePreparation().advance();
-            app.processPendingTextureReimport();
+            pumpReimport();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        auto failed = app.textureImports.find(editorPreviewTexture);
-        if (app.reimports_.textureReimportTransaction_ || failed->reimporting || failed->lastError.empty() ||
+        auto failed = app.textureImports.find(sourceTexture);
+        if (reimports.textureReimportTransaction_ || failed->reimporting || failed->lastError.empty() ||
             failed->revision != importRevision || std::filesystem::exists(stagePath) ||
-            !app.assetManager.isCurrent(originalVersion) || app.renderAssets.texture(editorPreviewTexture).view() != originalView ||
+            !app.assetManager.isCurrent(originalVersion) || app.renderAssets.texture(sourceTexture).view() != originalView ||
             readBytes(finalPath) != originalFile)
             throw std::runtime_error("failed reimport file installation changed committed content");
         std::filesystem::remove(blockerPath);
@@ -1625,9 +1620,9 @@ void AppSmokeTests::runRenderTest(
         {
             const auto& textures = app.assetManager.material(materialHandle).textures();
             if (!app.renderAssets.tryMaterial(materialHandle) ||
-                std::find(textures.begin(), textures.end(), editorPreviewTexture) == textures.end()) continue;
+                std::find(textures.begin(), textures.end(), sourceTexture) == textures.end()) continue;
             for (auto textureHandle : textures)
-                if (textureHandle != editorPreviewTexture) { sibling = textureHandle; break; }
+                if (textureHandle != sourceTexture) { sibling = textureHandle; break; }
             if (sibling) break;
         }
         if (!sibling) throw std::runtime_error("reimport rollback fixture has no shared material");
@@ -1642,15 +1637,15 @@ void AppSmokeTests::runRenderTest(
         app.renderAssets.acceptPreparation(target);
         app.renderAssets.publishPreparedTexture(retired, target, std::move(siblingImage), std::move(bindings));
         const auto rollbackDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-        while (app.reimports_.textureReimportTransaction_ && std::chrono::steady_clock::now() < rollbackDeadline)
+        while (reimports.textureReimportTransaction_ && std::chrono::steady_clock::now() < rollbackDeadline)
         {
             app.resourcePreparation().advance();
-            app.processPendingTextureReimport();
+            pumpReimport();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        failed = app.textureImports.find(editorPreviewTexture);
-        if (app.reimports_.textureReimportTransaction_ || failed->lastError.find("bindings changed") == std::string::npos ||
-            !app.assetManager.isCurrent(originalVersion) || app.renderAssets.texture(editorPreviewTexture).view() != originalView ||
+        failed = app.textureImports.find(sourceTexture);
+        if (reimports.textureReimportTransaction_ || failed->lastError.find("bindings changed") == std::string::npos ||
+            !app.assetManager.isCurrent(originalVersion) || app.renderAssets.texture(sourceTexture).view() != originalView ||
             readBytes(finalPath) != originalFile || std::filesystem::exists(stagePath))
             throw std::runtime_error("GPU publication failure did not roll back installed KTX2");
         if (app.backend_) app.backend_->waitIdle(); // Test owns the manually replaced sibling bindings.
@@ -1658,18 +1653,6 @@ void AppSmokeTests::runRenderTest(
     }
     try
     {
-        if (config.outputMode == render::OutputMode::Editor)
-        {
-            const render::ApplicationGuiTexture smokeTexturePreview =
-                app.guiRenderBridge.preview(
-                editorPreviewTexture);
-            if (!smokeTexturePreview)
-            {
-                throw std::runtime_error(
-                    "Editor texture preview registration failed");
-            }
-        }
-
         uint32_t renderedFrames = 0;
         uint32_t renderAttempts = 0;
         uint32_t lastRenderedSlot = 0;
@@ -1683,22 +1666,6 @@ void AppSmokeTests::runRenderTest(
             if (++renderAttempts > 32 || std::chrono::steady_clock::now() >= renderDeadline)
                 throw std::runtime_error("hidden render test did not complete three frames after swapchain retries");
             app.window.pollEvents();
-            app.imguiLayer.beginFrame();
-            app.drawGui(gui);
-            if (config.outputMode == render::OutputMode::Editor)
-            {
-                const render::ApplicationGuiTexture smokeTexturePreview =
-                    app.guiRenderBridge.preview(
-                        editorPreviewTexture);
-                ImGui::Begin("Texture Preview Smoke Test");
-                ImGui::Image(
-                    ImTextureRef(static_cast<ImTextureID>(
-                        smokeTexturePreview.textureId)),
-                    ImVec2(16.0f, 16.0f));
-                ImGui::End();
-            }
-            const render::GuiOverlay* uiDrawData = app.imguiLayer.endFrame();
-
             const render::RenderFrame renderFrame = app.makeRenderFrame();
             validateRenderFrame(renderFrame);
 
@@ -1714,7 +1681,7 @@ void AppSmokeTests::runRenderTest(
                 validatedDrawList = true;
             }
             const uint32_t renderSlot = vulkanBackend(app).renderer().currentFrameIndex();
-            const auto result = app.backend_->render(renderFrame, app.renderAssets, uiDrawData);
+            const auto result = app.backend_->render(renderFrame, app.renderAssets, app.drawOverlay(renderFrame.renderList.size()));
             if (render::wasSubmitted(result))
             {
                 lastRenderedSlot = renderSlot;
@@ -1731,9 +1698,9 @@ void AppSmokeTests::runRenderTest(
             if (render::needsResize(result) || renderedFrames == 1)
             {
                 // Hidden surfaces can be SUBOPTIMAL even after a successful
-                // submit. Rebuild registrations and obtain a fresh GUI overlay
+                // submit. Reconfigure presentation before the
                 // next attempt. The first submitted frame also forces a resize.
-                app.reconfigurePresentation(gui);
+                app.reconfigurePresentation();
             }
         }
         const auto framebuffer = app.window.framebufferExtent();
@@ -1764,13 +1731,15 @@ void AppSmokeTests::runRenderTest(
     catch (...)
     {
         if (app.backend_) app.backend_->waitIdle();
-        gui.detach();
         app.cleanup();
         throw;
     }
     if (app.backend_) app.backend_->waitIdle();
-    gui.detach();
     app.cleanup();
+#ifdef RUBIA_ENABLE_IMGUI_DEBUG
+    if (ImGui::GetCurrentContext())
+        throw std::runtime_error("runtime shutdown leaked the diagnostics context");
+#endif
 }
 
 } // namespace test

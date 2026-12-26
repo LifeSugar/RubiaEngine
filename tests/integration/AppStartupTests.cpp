@@ -3,9 +3,7 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include "VulkanUploadTests.hpp"
-#include <imgui.h>
 
-#include "EditorLayer.hpp"
 #include "render/SceneResourcePreparation.hpp"
 
 #include <chrono>
@@ -23,39 +21,30 @@ void runVulkanDrawListTests(const rhi::vulkan::Device& device);
 void AppSmokeTests::runStartupTest()
 {
     using render::ScenePreparationState;
-    // Keep log capture alive until App has joined its worker and drained uploads.
-    editor::EditorLayer gui;
-    editor::App app;
-    editor::App::RunConfig config{};
+    runtime::App app;
+    runtime::App::RunConfig config{};
     config.outputMode = render::OutputMode::Editor;
     const auto start = std::chrono::steady_clock::now();
     app.initWindow(config, false);
     app.initBackend(config);
     app.setupCamera();
-    app.initImGui(config);
-    app.guiRenderBridge.attach(app.backend_->guiHost(), app.renderAssets, app.imguiLayer.rendererBackend());
-    gui.attach({app.assetManager, app.scene, app.guiRenderBridge,
-        &app.textureImports, &app.contentLoadStatus_});
     const auto draw = [&]
     {
         app.window.pollEvents();
-        app.imguiLayer.beginFrame();
-        app.drawGui(gui);
-        if (render::needsResize(
-                app.backend_->renderGui(app.imguiLayer.endFrame())))
+        if (render::needsResize(app.backend_->renderGui(nullptr)))
         {
-            app.reconfigurePresentation(gui);
+            app.reconfigurePresentation();
         }
     };
     try
     {
         draw();
-        const auto firstGui = std::chrono::steady_clock::now();
+        const auto firstFrame = std::chrono::steady_clock::now();
         if (app.contentLoadFuture_.valid() || app.backend_->sceneReady())
         {
             throw std::runtime_error("empty startup unexpectedly started content loading");
         }
-        app.reconfigurePresentation(gui);
+        app.reconfigurePresentation();
         draw();
 
         runVulkanUploadTests(vulkanBackend(app).context().device());
@@ -129,15 +118,7 @@ void AppSmokeTests::runStartupTest()
             }
             app.resourcePreparation().release(mesh.ticket);
             const auto firstView = app.renderAssets.texture(first).view();
-            auto preview = app.guiRenderBridge.preview(first);
-            if (!preview) throw std::runtime_error("standalone upload has no GUI preview");
-            app.imguiLayer.beginFrame();
-            ImGui::Begin("Standalone texture upload test");
-            ImGui::Image(ImTextureRef(static_cast<ImTextureID>(preview.textureId)), ImVec2(32, 32));
-            ImGui::End();
-            const auto previewResult = app.backend_->renderGui(app.imguiLayer.endFrame());
-            if (render::needsResize(previewResult))
-                app.reconfigurePresentation(gui);
+            draw();
             app.resourcePreparation().release(a.ticket);
             app.resourcePreparation().release(b.ticket);
             auto hit = prepare(first);
@@ -202,7 +183,6 @@ void AppSmokeTests::runStartupTest()
                 app.renderAssets.texture(first).view() != firstView)
                 throw std::runtime_error("frontend shutdown leaked work or evicted resident resources");
             if (app.backend_) app.backend_->waitIdle();
-            app.guiRenderBridge.invalidatePreview(first);
             app.renderAssets.reset();
         }
 
@@ -221,14 +201,14 @@ void AppSmokeTests::runStartupTest()
         app.contentLoadConfig_.modelPath = "__missing_startup_model__.gltf";
         app.startContentLoading();
         auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-        while (app.contentLoadStatus_.state == editor::ContentLoadState::Preparing &&
+        while (app.contentLoadStatus_.state == runtime::ContentLoadState::Preparing &&
             std::chrono::steady_clock::now() < deadline)
         {
             app.resourcePreparation().advance();
             app.updateContentLoading();
             draw();
         }
-        if (app.contentLoadStatus_.state != editor::ContentLoadState::Failed ||
+        if (app.contentLoadStatus_.state != runtime::ContentLoadState::Failed ||
             (!app.backend_ || !app.backend_->ready()) || !app.scene.nodes().empty())
         {
             throw std::runtime_error("missing model did not leave a usable empty editor");
@@ -241,7 +221,7 @@ void AppSmokeTests::runStartupTest()
         {
             app.resourcePreparation().advance();
             app.updateContentLoading();
-            if (app.contentLoadStatus_.state == editor::ContentLoadState::Failed)
+            if (app.contentLoadStatus_.state == runtime::ContentLoadState::Failed)
             {
                 throw std::runtime_error(app.contentLoadStatus_.message);
             }
@@ -333,7 +313,7 @@ void AppSmokeTests::runStartupTest()
             const auto fourth = publish(4); // third is still pending submission.
             if (second.expired() || third.expired())
                 throw std::runtime_error("consecutive replacements retired prematurely");
-            app.reconfigurePresentation(gui); // Idle recovery must drain BOTH categories.
+            app.reconfigurePresentation(); // Idle recovery must drain BOTH categories.
             if (!second.expired() || !third.expired() || fourth.expired())
                 throw std::runtime_error("idle retirement failed to preserve current resources");
 
@@ -373,7 +353,7 @@ void AppSmokeTests::runStartupTest()
         const auto ready = app.backend_->scenePreparationStatus();
         if (ready.state != ScenePreparationState::Ready || ready.completed != ready.total)
             throw std::runtime_error("backend preparation did not finish all uploads and pipelines");
-        app.reconfigurePresentation(gui);
+        app.reconfigurePresentation();
         draw();
         if (app.backend_->sceneReady())
             throw std::runtime_error("resize activated a prepared scene");
@@ -382,7 +362,7 @@ void AppSmokeTests::runStartupTest()
             throw std::runtime_error("ready cancellation left scene resources alive");
 
         // The backend retains concrete snapshots without retaining the CPU scene bundle.
-        std::weak_ptr<editor::App::PreparedContent> source = prepared;
+        std::weak_ptr<runtime::App::PreparedContent> source = prepared;
         auto detachedRequest = makeRequest();
         std::weak_ptr<const asset::MeshAsset> meshSource = detachedRequest.meshes.front().data;
         app.backend_->beginScenePreparation(app.renderAssets, std::move(detachedRequest));
@@ -395,7 +375,7 @@ void AppSmokeTests::runStartupTest()
             throw std::runtime_error("scene shutdown test did not restart resource preparation");
         // Exercise the close path while generic asset preparations are pending.
         glfwSetWindowShouldClose(app.window.nativeHandle(), GLFW_TRUE);
-        app.mainLoop(gui);
+        app.mainLoop();
         app.discardContentLoading();
         if (!source.expired() || !meshSource.expired() ||
             app.backend_->scenePreparationStatus().state != ScenePreparationState::Cancelled)
@@ -419,7 +399,7 @@ void AppSmokeTests::runStartupTest()
             try
             {
                 const auto result = app.backend_->renderGui(&failingOverlay);
-                if (render::needsResize(result)) app.reconfigurePresentation(gui);
+                if (render::needsResize(result)) app.reconfigurePresentation();
             }
             catch (const InjectedRecordingFailure&) { injected = true; }
         }
@@ -435,22 +415,20 @@ void AppSmokeTests::runStartupTest()
             throw std::runtime_error("failed recording owners were not reclaimed after idle");
 
         if (app.backend_) app.backend_->waitIdle();
-        gui.detach();
         app.cleanup();
         if (app.window || app.backend_ ||
             app.contentLoadFuture_.valid())
         {
             throw std::runtime_error("startup shutdown left application resources alive");
         }
-        std::clog << "[Startup] First GUI submission: "
-            << std::chrono::duration_cast<std::chrono::milliseconds>(firstGui - start).count()
+        std::clog << "[Startup] First frame submission: "
+            << std::chrono::duration_cast<std::chrono::milliseconds>(firstFrame - start).count()
             << " ms; empty resize, CPU cancellation, missing model, preparation restart, ready cancellation and upload shutdown passed\n";
     }
     catch (...)
     {
         app.discardContentLoading();
         if (app.backend_) app.backend_->waitIdle();
-        gui.detach();
         app.cleanup();
         throw;
     }

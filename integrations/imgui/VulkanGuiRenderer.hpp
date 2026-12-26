@@ -41,9 +41,8 @@ public:
 
     void initialize(ImGuiContext*) override;
     void reconfigure() override;
-    GuiTextureRef registerTexture(const rhi::TextureViewRef&) override;
     bool ready() const noexcept override { return initialized_; }
-    /// All GPU use and external GUI registrations must have been drained first.
+    /// All GPU work must have been drained first.
     void shutdown() noexcept override;
     void newFrame() override;
     /// Called after ImGui::Render, outside command recording. Dynamic texture
@@ -54,13 +53,10 @@ public:
     [[nodiscard]] explicit operator bool() const noexcept { return initialized_; }
 
 private:
-    struct TextureSession;
-    struct TextureRegistration;
     void initialize(const CreateInfo&);
     void recreatePipeline(VkRenderPass);
     const rhi::vulkan::VulkanContext& context_;
     const rhi::vulkan::VulkanRenderer& renderer_;
-    std::shared_ptr<TextureSession> textures_;
     void makeContextCurrent() const noexcept;
 
     ImGuiContext* imguiContext_ = nullptr;

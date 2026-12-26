@@ -59,7 +59,7 @@ public:
         uint32_t framesInFlight = 2;
         /// Maximum number of render objects accepted per frame.
         uint32_t maxRenderObjects = 1024;
-        /// Selects direct runtime presentation or an ImGui-sampled LDR output.
+        /// Selects direct runtime presentation or an offscreen LDR output.
         OutputMode outputMode = OutputMode::Runtime;
         /// Session-wide defaults; currently controls material parameter buffers only.
         render::ResourcePreparationOptions resourcePreparation;
@@ -166,7 +166,7 @@ public:
     /// Call outside command recording, before any future use switches to its replacement.
     void retireExternalResource(std::shared_ptr<const void> resource);
     /// Explicit blocking drain, required before shutting down an external backend
-    /// (e.g. ImGui) whose registrations are awaiting retirement here.
+    /// whose resources are awaiting retirement here.
     void drainRetiredResources();
 
     /// Rebuilds resources that depend on the framebuffer size.
@@ -209,7 +209,7 @@ public:
     {
         return outputMode_;
     }
-    /// Returns one Editor LDR image suitable for ImGui texture registration.
+    /// Returns one offscreen LDR image suitable for sampling.
     [[nodiscard]] EditorViewportOutput editorViewportOutput(
         uint32_t frameIndex) const;
     struct ViewportCapture
@@ -283,7 +283,7 @@ private:
     VkFormat sceneDepthFormat_ = VK_FORMAT_UNDEFINED;
     /// Render pass that tone maps HDR scene color into an Editor LDR image.
     RenderPass editorViewportRenderPass_;
-    /// One ImGui-sampled LDR image per frame slot.
+    /// One offscreen LDR image per frame slot.
     std::vector<RenderTarget> editorViewportTargets_;
     VkFormat editorViewportFormat_ = VK_FORMAT_UNDEFINED;
     uint64_t editorViewportRevision_ = 0;

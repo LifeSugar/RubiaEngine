@@ -2,7 +2,6 @@
 #include "backend/VulkanApplicationBackend.hpp"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include "EditorLayer.hpp"
 #include "gallery/GalleryContent.hpp"
 #include <algorithm>
 #include <array>
@@ -46,9 +45,8 @@ void AppSmokeTests::runPreparationGalleryTest()
 {
     using namespace asset;
     using namespace render;
-    editor::EditorLayer gui;
-    editor::App app;
-    editor::App::RunConfig config;
+    runtime::App app;
+    runtime::App::RunConfig config;
     config.windowWidth = 1600; config.windowHeight = 900;
     config.windowTitle = "Rubia - Preparation Gallery - Material Atelier";
     config.outputMode = render::OutputMode::Editor;
@@ -61,20 +59,17 @@ void AppSmokeTests::runPreparationGalleryTest()
         app.initBackend(config);
         app.startEmptyScene(config);
         app.setupCamera();
-        app.initImGui(config);
-        app.guiRenderBridge.attach(app.backend_->guiHost(), app.renderAssets, app.imguiLayer.rendererBackend());
         awaitGallery([&] {
             app.resourcePreparation().advance(); app.updateContentLoading(); app.window.pollEvents();
-            requireGallery(app.contentLoadStatus_.state != editor::ContentLoadState::Failed,
+            requireGallery(app.contentLoadStatus_.state != runtime::ContentLoadState::Failed,
                            app.contentLoadStatus_.message);
             return app.backend_->sceneReady();
         });
         auto& assets = app.assetManager;
         auto& preparation = app.resourcePreparation();
-        editor::ApplicationGuiContext context{assets, app.scene, app.guiRenderBridge,
-            &app.textureImports, &app.contentLoadStatus_, &preparation, app.demoContent.defaultMaterial};
-        gui.attach(context);
-        const auto content = editor::loadGalleryContent(context, folder, [&] {
+        const editor::EditorContext context{assets, app.scene, &preparation,
+            app.demoContent.defaultMaterial, app.backend_->shaderTarget()};
+        const auto content = runtime::loadGalleryContent(context, folder, [&] {
             app.window.pollEvents(); preparation.advance();
         });
         const auto& materials = content.materials;
@@ -127,7 +122,7 @@ void AppSmokeTests::runPreparationGalleryTest()
         const auto warmCount=preparation.pipelineStatus(warm.ticket).total;
         requireGallery(warmCount==9,"expected 8 specimen PSOs plus 1 environment PSO");
         preparation.releasePipelines(warm.ticket);
-        editor::populateGalleryScene(app.scene, content);
+        runtime::populateGalleryScene(app.scene, content);
         app.camera.setRotation(math::Vec3(-40,0,0));
         app.camera.setPosition(math::Vec3(0,1.9f,0)-app.camera.getForwardVector()*27.0f);
         app.camera.setAspect(16.0f/9.0f);
@@ -155,7 +150,7 @@ void AppSmokeTests::runPreparationGalleryTest()
             for (uint32_t attempt = 0; attempt < 32; ++attempt) {
                 app.window.pollEvents();
                 if (resizeBeforeNextFrame) {
-                    app.reconfigurePresentation(gui);
+                    app.reconfigurePresentation();
                     resizeBeforeNextFrame = false;
                 }
                 const auto slot = vulkanBackend(app).renderer().currentFrameIndex();
@@ -272,8 +267,8 @@ void AppSmokeTests::runPreparationGalleryTest()
         draw = {}; // Release retained pipeline owners before the device is destroyed.
         if (app.backend_) app.backend_->waitIdle();
         oldSets = {}; oldBuffers = {};
-        gui.detach(); app.cleanup();
+        app.cleanup();
     }
-    catch (...) {if (app.backend_) app.backend_->waitIdle(); gui.detach(); app.cleanup(); throw;}
+    catch (...) {if (app.backend_) app.backend_->waitIdle(); app.cleanup(); throw;}
 }
 }

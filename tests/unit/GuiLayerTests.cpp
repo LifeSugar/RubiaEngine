@@ -1,4 +1,4 @@
-#include "ImGuiLayer.hpp"
+#include "imgui/ImGuiLayer.hpp"
 #include <imgui.h>
 #include <iostream>
 #include <stdexcept>
@@ -58,12 +58,11 @@ struct Renderer final : GuiRendererBackend
     void prepare(ImDrawData* data) override
     { require(data && data->Valid, "GUI draw data was not finalized"); state.events.push_back("prepare"); }
     void reconfigure() override { state.events.push_back("reconfigure"); }
-    GuiTextureRef registerTexture(const rhi::TextureViewRef&) override { return {}; }
     void record(render::GuiCommandContext&) const override { state.events.push_back("record"); }
 };
-editor::ImGuiLayer::CreateInfo config(State& state)
+ImGuiLayer::CreateInfo config(State& state)
 {
-    editor::ImGuiLayer::CreateInfo result;
+    ImGuiLayer::CreateInfo result;
     result.platform = std::make_unique<Platform>(state);
     result.renderer = std::make_unique<Renderer>(state);
     return result;
@@ -74,7 +73,7 @@ int main()
     try
     {
         State state;
-        editor::ImGuiLayer layer(config(state));
+        ImGuiLayer layer(config(state));
         layer.beginFrame();
         ImGui::Begin("Independent GUI");
         ImGui::TextUnformatted("No graphics API required");

@@ -292,7 +292,6 @@ void TextureReimportQueue::process(asset::AssetManager& assetManager,
                 transaction.commit();
             }
             textureImports.markSucceeded(transaction.request.texture, transaction.request.settings);
-            // Preview descriptors refresh by the cache's publication serial on the next GUI draw.
             std::clog << "[Assets] Reimported texture " << transaction.record.sourcePath.u8string()
                       << " -> " << transaction.record.cookedPath.u8string() << '\n';
         }

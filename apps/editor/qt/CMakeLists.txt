@@ -24,7 +24,7 @@ add_library(rubia_editor_qt STATIC
 add_library(Rubia::EditorQt ALIAS rubia_editor_qt)
 set_target_properties(rubia_editor_qt PROPERTIES AUTOMOC ON)
 target_include_directories(rubia_editor_qt PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
-    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/../generated")
+    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/../../generated")
 target_link_libraries(rubia_editor_qt PUBLIC Qt6::Widgets Rubia::EditorCore)
 target_compile_definitions(rubia_editor_qt PUBLIC QT_NO_KEYWORDS
     PRIVATE RUBIA_SOURCE_ASSETS="${PROJECT_SOURCE_DIR}/Assets")
@@ -97,7 +97,8 @@ if(APPLE AND TARGET Qt6::macdeployqt)
 endif()
 if(WIN32)
     enable_language(RC)
-    configure_file(../RubiaEngine.rc.in generated/RubiaEngine.rc @ONLY)
+    set(RUBIA_DESCRIPTION "Rubia Engine Editor")
+    configure_file(../../RubiaEngine.rc.in generated/RubiaEngine.rc @ONLY)
     target_sources(RubiaEditor PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/RubiaEngine.rc")
     if(TARGET Qt6::windeployqt)
         set(deploy_tool "$<TARGET_FILE:Qt6::windeployqt>")

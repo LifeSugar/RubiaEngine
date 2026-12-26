@@ -2,7 +2,6 @@
 find_library(RUBIA_METAL_FRAMEWORK Metal REQUIRED)
 find_library(RUBIA_FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(RUBIA_QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
-find_library(RUBIA_APPKIT_FRAMEWORK AppKit REQUIRED)
 
 add_library(rubia_metal_cpp STATIC "${PROJECT_SOURCE_DIR}/rhi/metal/MetalCpp.cpp")
 add_library(Rubia::MetalCpp ALIAS rubia_metal_cpp)
@@ -14,6 +13,10 @@ target_link_libraries(rubia_metal_cpp PUBLIC
     "${RUBIA_FOUNDATION_FRAMEWORK}"
     "${RUBIA_QUARTZCORE_FRAMEWORK}")
 
+if(NOT RUBIA_ENABLE_IMGUI_DEBUG)
+    return()
+endif()
+find_library(RUBIA_APPKIT_FRAMEWORK AppKit REQUIRED)
 add_library(rubia_imgui_metal STATIC "${IMGUI_DIR}/backends/imgui_impl_metal.mm")
 add_library(Rubia::ImGuiMetal ALIAS rubia_imgui_metal)
 set_target_properties(rubia_imgui_metal PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED YES)

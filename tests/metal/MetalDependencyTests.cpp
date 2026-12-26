@@ -1,8 +1,10 @@
 #include <Foundation/Foundation.hpp>
 #include <Metal/Metal.hpp>
 #include <QuartzCore/QuartzCore.hpp>
+#ifdef RUBIA_ENABLE_IMGUI_DEBUG
 #include <imgui.h>
 #include <imgui_impl_metal.h>
+#endif
 
 #include <iostream>
 
@@ -21,6 +23,7 @@ int main()
     layer->setDevice(device.get());
     if (layer->device() != device.get()) return 1;
 
+#ifdef RUBIA_ENABLE_IMGUI_DEBUG
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
     const bool initialized = ImGui_ImplMetal_Init(device.get());
@@ -41,6 +44,7 @@ int main()
     ImGui::DestroyContext();
     if (!initialized || !textureOk) return 1;
 
-    std::cout << "Metal-cpp and ImGui initialized on " << device->name()->utf8String() << '\n';
+#endif
+    std::cout << "Metal-cpp initialized on " << device->name()->utf8String() << '\n';
     return 0;
 }

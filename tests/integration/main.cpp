@@ -1,5 +1,4 @@
 #include "AppSmokeTests.hpp"
-#include "EditorApp.hpp"
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -16,16 +15,14 @@ int main(int argc, char** argv)
         else if (option == "--render-test") AppSmokeTests::runRenderTest();
         else if (option == "--editor-assets-test") AppSmokeTests::runEditorAssetTest();
         else if (option == "--preparation-gallery-test") AppSmokeTests::runPreparationGalleryTest();
-        else if (option == "--editor-test")
-        {
-            rubia::editor::EditorLayer gui;
-            rubia::editor::App app;
-            AppSmokeTests::runRenderTest(app, rubia::editor::EditorApp::makeRunConfig(), gui);
-        }
+        else if (option == "--offscreen-test")
+            AppSmokeTests::runRenderTest(rubia::render::OutputMode::Editor);
+        else if (option == "--overlay-test")
+            AppSmokeTests::runRenderTest(rubia::render::OutputMode::Runtime, true);
         else
         {
             std::cerr << "Usage: RubiaIntegrationTests <test>\n"
-                "  --asset-test | --startup-test | --render-test | --editor-test\n"
+                "  --asset-test | --startup-test | --render-test | --offscreen-test | --overlay-test\n"
                 "  --editor-assets-test | --preparation-gallery-test\n";
             return option == "--help" ? EXIT_SUCCESS : EXIT_FAILURE;
         }

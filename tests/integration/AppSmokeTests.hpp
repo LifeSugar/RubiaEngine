@@ -2,9 +2,8 @@
 
 #include "App.hpp"
 
-namespace rubia::editor
+namespace rubia::runtime
 {
-class ApplicationGui;
 class VulkanApplicationBackend;
 class App;
 }
@@ -16,16 +15,13 @@ namespace rubia::test
 class AppSmokeTests final
 {
 public:
-    static editor::VulkanApplicationBackend& vulkanBackend(editor::App&);
+    static runtime::VulkanApplicationBackend& vulkanBackend(runtime::App&);
     static void runAssetImportTest();
     static void runStartupTest();
     static void runEditorAssetTest();
     static void runPreparationGalleryTest();
-    static void runRenderTest();
-    static void runRenderTest(
-        editor::App& app,
-        const editor::App::RunConfig& config,
-        editor::ApplicationGui& gui);
+    static void runRenderTest(render::OutputMode mode = render::OutputMode::Runtime,
+                              bool debugOverlay = false);
 };
 
 } // namespace rubia::test
