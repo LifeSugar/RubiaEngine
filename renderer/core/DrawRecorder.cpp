@@ -35,6 +35,8 @@ void recordDrawList(rhi::RenderEncoder& commands,
                     1.0f});
                 commands.setScissor({0, 0, width, height});
                 commands.bindResources(0, frameBindings);
+                // A new pipeline may map the same vertex stream to another buffer slot.
+                boundMesh = nullptr;
                 boundMaterial = nullptr;
                 boundPipeline = item.pipeline.get();
             }

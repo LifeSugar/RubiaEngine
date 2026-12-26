@@ -19,8 +19,17 @@ if(RUBIA_BUILD_IMPORTERS)
     find_package(SlangCompiler 2026.1 REQUIRED)
     get_filename_component(_slang_bin "${SlangCompiler_EXECUTABLE}" DIRECTORY)
     get_filename_component(_slang_root "${_slang_bin}" DIRECTORY)
+    set(_slang_lib_dirs lib Lib)
+    # vcpkg installs slangc in <triplet>/tools/shader-slang, outside bin/.
+    if(_slang_bin MATCHES "/tools/shader-slang$")
+        get_filename_component(_slang_root "${_slang_root}" DIRECTORY)
+        if(NOT WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+            list(PREPEND _slang_lib_dirs debug/lib)
+        endif()
+    endif()
     find_path(Slang_INCLUDE_DIR slang.h HINTS "${_slang_root}" PATH_SUFFIXES include/slang include Include/slang NO_DEFAULT_PATH REQUIRED)
-    find_library(Slang_LIBRARY NAMES slang-compiler slang HINTS "${_slang_root}" PATH_SUFFIXES lib Lib NO_DEFAULT_PATH REQUIRED)
+    find_library(Slang_LIBRARY NAMES slang-compiler slang HINTS "${_slang_root}"
+        PATH_SUFFIXES ${_slang_lib_dirs} NO_DEFAULT_PATH REQUIRED)
     add_library(Slang::Compiler SHARED IMPORTED GLOBAL)
     set_target_properties(Slang::Compiler PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${Slang_INCLUDE_DIR}")
     if(WIN32)
@@ -103,6 +112,10 @@ target_compile_options(rubia_imgui_core PRIVATE
 # Preserve the old link name while callers select narrower targets over time.
 add_library(imgui INTERFACE)
 target_link_libraries(imgui INTERFACE Rubia::ImGuiCore)
+
+if(RUBIA_BUILD_METAL)
+    include(Metal)
+endif()
 
 if(RUBIA_BUILD_VULKAN OR RUBIA_BUILD_APPS)
     add_library(rubia_imgui_glfw STATIC

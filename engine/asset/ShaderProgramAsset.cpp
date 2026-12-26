@@ -160,6 +160,18 @@ ShaderProgramAsset ShaderProgramBuilder::build(ShaderProgramAsset::CreateInfo cr
         code.add(static_cast<uint64_t>(artifact.target.backend));
         code.add(static_cast<uint64_t>(artifact.format));
         code.add(artifact.target.profile);
+        code.add(artifact.nativeEntryPoint);
+        const auto &map = artifact.bindingMap;
+        code.add(map.pushConstantBuffer.has_value());
+        if (map.pushConstantBuffer) code.add(*map.pushConstantBuffer);
+        code.add(map.resources.size());
+        for (const auto &slot : map.resources)
+        {
+            code.add(slot.set);
+            code.add(slot.binding);
+            code.add(static_cast<uint64_t>(slot.kind));
+            code.add(slot.index);
+        }
         code.add(artifact.bytes.size());
         for (auto byte : artifact.bytes) code.add(byte);
         std::set<std::pair<uint32_t, uint32_t>> stageBindings;

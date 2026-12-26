@@ -7,6 +7,8 @@ target_sources(rubia_importers PRIVATE
     HlslShaderCompiler.hpp
     SlangShaderCompiler.cpp
     SlangShaderCompiler.hpp
+    SlangMetalBindings.cpp
+    SlangMetalBindings.hpp
     SlangTarget.hpp
     SpirvReflection.cpp
     SpirvReflection.hpp

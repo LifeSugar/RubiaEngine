@@ -147,7 +147,7 @@ void ImGui_ImplMetal_NewFrame(MTLRenderPassDescriptor* renderPassDescriptor)
 {
     ImGui_ImplMetal_Data* bd = ImGui_ImplMetal_GetBackendData();
     IM_ASSERT(bd != nil && "Context or backend not initialized! Did you call ImGui_ImplMetal_Init()?");
-#ifdef IMGUI_IMPL_METAL_CPP
+#if defined(IMGUI_IMPL_METAL_CPP) && !__has_feature(objc_arc)
     bd->SharedMetalContext.framebufferDescriptor = [[[FramebufferDescriptor alloc] initWithRenderPassDescriptor:renderPassDescriptor]autorelease];
 #else
     bd->SharedMetalContext.framebufferDescriptor = [[FramebufferDescriptor alloc] initWithRenderPassDescriptor:renderPassDescriptor];
@@ -356,7 +356,7 @@ void ImGui_ImplMetal_UpdateTexture(ImTextureData* tex)
                                                                                                     height:(NSUInteger)tex->Height
                                                                                                  mipmapped:NO];
         textureDescriptor.usage = MTLTextureUsageShaderRead;
-    #if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+    #if (TARGET_OS_OSX || TARGET_OS_MACCATALYST) && !defined(__arm64__)
         textureDescriptor.storageMode = MTLStorageModeManaged;
     #else
         textureDescriptor.storageMode = MTLStorageModeShared;
@@ -408,7 +408,7 @@ bool ImGui_ImplMetal_CreateDeviceObjects(id<MTLDevice> device)
     bd->SharedMetalContext.samplerStateNearest = [device newSamplerStateWithDescriptor:samplerDescriptor];
 
     ImGui_ImplMetal_CreateDeviceObjectsForPlatformWindows();
-#ifdef IMGUI_IMPL_METAL_CPP
+#if defined(IMGUI_IMPL_METAL_CPP) && !__has_feature(objc_arc)
     [samplerDescriptor release];
     [depthStencilDescriptor release];
 #endif

@@ -93,8 +93,9 @@ MaterialTemplateAsset::CompiledCreateInfo MaterialTemplateBuilder::build(
     const auto &block = *parameterBinding->bufferLayout;
     result.parameterDataSize = block.byteSize;
     std::unordered_set<std::string> names;
-    for (const auto &member : block.members)
+    for (auto current = block.members.begin(); current != block.members.end(); ++current)
     {
+        const auto &member = *current;
         const auto type = materialType(member.type);
         const auto path = "parameters." + member.name;
         if (!type || member.arrayCount != 1 ||
@@ -110,20 +111,22 @@ MaterialTemplateAsset::CompiledCreateInfo MaterialTemplateBuilder::build(
             report.addError("Template.InvalidParameterName", path,
                             "reflected parameter names must be non-empty and unique");
         }
-        const auto size = MaterialTemplateAsset::valueSize(*type);
-        if (member.size != size || member.offset > block.byteSize ||
-            size > block.byteSize - member.offset)
+        // A float3 has 12 payload bytes but can occupy a full 16-byte slot.
+        // AssetManager writes only the payload into the zero-initialized block.
+        const auto payloadSize = MaterialTemplateAsset::valueSize(*type);
+        const bool paddedFloat3 = *type == MaterialValueType::Float3 && member.size == 16;
+        if ((!paddedFloat3 && member.size != payloadSize) || member.offset > block.byteSize ||
+            member.size > block.byteSize - member.offset)
         {
             report.addError("Template.InvalidParameterLayout", path,
                             "reflected member size or range is unsupported");
         }
-        for (const auto &previous : result.parameters)
+        for (auto previous = block.members.begin(); previous != current; ++previous)
         {
             // uint64_t avoids overflow even for invalid reflected input.
-            if (std::max<uint64_t>(previous.byteOffset, member.offset) <
-                std::min<uint64_t>(uint64_t(previous.byteOffset) +
-                                       MaterialTemplateAsset::valueSize(previous.type),
-                                   uint64_t(member.offset) + size))
+            if (std::max(previous->offset, member.offset) <
+                std::min(uint64_t(previous->offset) + previous->size,
+                         uint64_t(member.offset) + member.size))
             {
                 report.addError("Template.InvalidParameterLayout", path,
                                 "reflected parameter ranges overlap");

@@ -12,7 +12,7 @@ namespace rubia::render
 namespace
 {
 
-constexpr uint32_t kPipelineKeyVersion = 1;
+constexpr uint32_t kPipelineKeyVersion = 2;
 constexpr uint64_t kFnv1aOffsetBasis = 14695981039346656037ull;
 constexpr uint64_t kFnv1aPrime = 1099511628211ull;
 
@@ -67,6 +67,18 @@ void appendShaders(detail::PipelineKeyData& key, const rhi::GraphicsPipelineDesc
         key.add(artifact.target.backend);
         key.add(artifact.format);
         key.string(artifact.target.profile);
+        key.string(artifact.nativeEntryPoint);
+        const auto& map = artifact.bindingMap;
+        key.add(map.pushConstantBuffer.has_value());
+        if (map.pushConstantBuffer) key.add(*map.pushConstantBuffer);
+        key.count(map.resources.size());
+        for (const auto& slot : map.resources)
+        {
+            key.add(slot.set);
+            key.add(slot.binding);
+            key.add(slot.kind);
+            key.add(slot.index);
+        }
         key.bytes(artifact.bytes.data(), artifact.bytes.size());
     }
 }

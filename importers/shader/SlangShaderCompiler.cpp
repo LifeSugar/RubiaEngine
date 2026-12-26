@@ -1,6 +1,7 @@
 #include "shader/SlangShaderCompiler.hpp"
 #include "shader/ExternalShaderCompiler.hpp"
 #include "shader/SlangTarget.hpp"
+#include "shader/SlangMetalBindings.hpp"
 #include "shader/ShaderInterfaceSignature.hpp"
 #include <cstring>
 #include <fstream>
@@ -169,7 +170,9 @@ SlangShaderCompiler::compile(const std::filesystem::path &source,
     check(slang::createGlobalSession(result.writeRef()), nullptr);
     return result;
   }();
-  slang::TargetDesc target{};
+  const bool metal = selectedTarget.target.backend == ShaderBackend::Metal;
+  slang::TargetDesc targets[2]{};
+  auto& target = targets[0];
   target.format = selectedTarget.slangFormat;
   target.profile = global->findProfile(selectedTarget.target.profile.c_str());
   if (target.profile == SLANG_PROFILE_UNKNOWN)
@@ -184,8 +187,15 @@ SlangShaderCompiler::compile(const std::filesystem::path &source,
   const auto search = path.parent_path().u8string();
   const char *searches[] = {search.c_str()};
   slang::SessionDesc desc{};
-  desc.targets = &target;
-  desc.targetCount = 1;
+  // The secondary layout reads the scene ABI's vk::binding / push_constant
+  // declarations. Only the actual target supplies memory offsets and usage.
+  if (metal) {
+    const auto logicalTarget = detail::resolveSlangTarget({ShaderBackend::Vulkan});
+    targets[1].format = logicalTarget.slangFormat;
+    targets[1].profile = global->findProfile(logicalTarget.target.profile.c_str());
+  }
+  desc.targets = targets;
+  desc.targetCount = metal ? 2 : 1;
   desc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_COLUMN_MAJOR;
   desc.searchPaths = searches;
   desc.searchPathCount = 1;
@@ -213,6 +223,9 @@ SlangShaderCompiler::compile(const std::filesystem::path &source,
   auto layout = linked->getLayout(0, diagnostics.writeRef());
   if (!layout)
     check(SLANG_FAIL, diagnostics);
+  auto logical = metal ? linked->getLayout(1, diagnostics.writeRef()) : layout;
+  if (!logical)
+    check(SLANG_FAIL, diagnostics);
   ComPtr<slang::IMetadata> metadata;
   // Resource-free entry points need no use metadata (SDK 2026.1 codegen
   // workaround).
@@ -220,6 +233,8 @@ SlangShaderCompiler::compile(const std::filesystem::path &source,
     status = linked->getEntryPointMetadata(0, 0, metadata.writeRef(),
                                            diagnostics.writeRef());
     check(status, diagnostics);
+    if (metal && !metadata)
+      throw std::runtime_error("Slang: missing Metal entry point metadata");
   }
   auto result = detail::compileExternalShader(path, stage, entryPoint,
                                               selectedTarget.target);
@@ -229,10 +244,14 @@ SlangShaderCompiler::compile(const std::filesystem::path &source,
   for (unsigned i = 0; i < layout->getParameterCount(); ++i) {
     auto var = layout->getParameterByIndex(i);
     auto type = var->getTypeLayout();
-    auto category = var->getCategory();
-    const auto binding = var->getBindingIndex(), space = var->getBindingSpace();
+    auto declared = metal ? detail::logicalParameter(logical, var) : var;
+    auto category = declared->getCategory();
+    const auto binding = declared->getBindingIndex(), space = declared->getBindingSpace();
+    if (metal && !detail::reflectMetalBinding(declared, var, *metadata.get(),
+                                              result.artifact.bindingMap))
+      continue;
     bool used = true;
-    if (metadata && category == Category::DescriptorTableSlot &&
+    if (!metal && metadata && category == Category::DescriptorTableSlot &&
         SLANG_SUCCEEDED(metadata->isParameterLocationUsed(
             static_cast<SlangParameterCategory>(category), space, binding,
             used)) &&
@@ -275,6 +294,8 @@ SlangShaderCompiler::compile(const std::filesystem::path &source,
            members(element), layoutHash(element)});
     }
   }
+  if (metal)
+    detail::finalizeMetalArtifact(result.artifact, stage);
   auto ep = layout->getEntryPointByIndex(0);
   for (unsigned i = 0; i < ep->getParameterCount(); ++i)
     io(reflected.inputs, ep->getParameterByIndex(i), Category::VaryingInput);

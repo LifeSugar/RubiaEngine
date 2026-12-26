@@ -108,9 +108,9 @@ float4 main(PSInput input) : SV_Target
     const float4 sampledBaseColor =
         baseColorTexture.Sample(baseColorSampler, input.texCoord);
     const float alpha = sampledBaseColor.a * materialData.baseColorFactor.a * input.color.a;
-    if (rubiaAlphaClipEnabled)
+    if (rubiaAlphaClipEnabled && alpha < drawPushConstants.alphaClipThreshold)
     {
-        clip(alpha - drawPushConstants.alphaClipThreshold);
+        discard;
     }
     const float4 sampledMetallicRoughness =
         metallicRoughnessTexture.Sample(

@@ -32,10 +32,31 @@ support does not imply every shader feature or binding layout has a renderer.
 `Rubia::ShaderTypes` target. Generic layers treat bytes as opaque. Vulkan validates
 the backend, format, SPIR-V byte size and magic before creating a shader module,
 copying bytes into aligned words only at that boundary. Program and pipeline cache
-keys include backend, format, profile and payload; programs reject mixed targets.
+keys include backend, format, profile, payload, native entry point and stage-local
+binding map. Programs reject mixed targets.
 
 The active application backend supplies the compile target to built-in content
 and GUI import requests. It is copied into import workers along with the request.
+
+## Metal bindings
+
+For Metal, the same linked Slang component supplies two layouts. The SPIR-V
+layout identifies logical sets, bindings and push constants declared by the
+shared shaders. It requires no Vulkan device or SPIR-V code generation. The
+Metal layout supplies byte offsets, storage sizes and native slots. The importer
+matches declarations by identity and checks usage per entry point and category.
+
+`ShaderArtifact::bindingMap` keeps buffer, texture and sampler indices separate.
+Push constants have a dedicated buffer index. The source entry name stays on
+the asset. The importer reads the native function name from the single stage
+declaration emitted by slangc, so renamed entries such as `main_0` reach the RHI.
+`rhi/metal/MetalBindingLayout.hpp` combines both stages and assigns vertex streams
+to free vertex buffer indices at pipeline creation.
+
+Material packing uses the target's reflected offsets. A float3 writes 12 bytes
+and may occupy 12 or 16 bytes. Padding remains zero and the entire reflected
+range is checked for overlap. The shader compiler test exercises PBR, present
+and unlit programs on the host without a Metal device.
 
 ## Dependency and execution
 

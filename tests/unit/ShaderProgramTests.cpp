@@ -120,6 +120,15 @@ void testMergeAndSignatures()
     const auto other = program(assets, otherVs, foreign);
     require(assets.shaderProgram(other).codeSignature() != code,
             "identical payloads from different targets aliased in program signature");
+    foreign.artifact.bindingMap.resources = {{1, 7, ShaderSlotKind::Buffer, 3}};
+    const auto mapped = program(assets, otherVs, foreign);
+    require(assets.shaderProgram(mapped).codeSignature() != assets.shaderProgram(other).codeSignature() &&
+                assets.shaderProgram(mapped).interfaceSignature() == assets.shaderProgram(other).interfaceSignature(),
+            "native bindings must affect executable identity only");
+    foreign.artifact.bindingMap.pushConstantBuffer = 0;
+    const auto pushed = program(assets, otherVs, foreign);
+    require(assets.shaderProgram(mapped).codeSignature() != assets.shaderProgram(pushed).codeSignature(),
+            "push buffer zero must differ from an absent buffer");
     auto profiledVs = shaderInfo(ShaderStage::Vertex), profiledPs = shaderInfo(ShaderStage::Fragment);
     profiledVs.artifact.target.profile = profiledPs.artifact.target.profile = "spirv_1_4";
     require(assets.shaderProgram(program(assets, profiledVs, profiledPs)).codeSignature() != code,
@@ -255,6 +264,40 @@ void testGeneratedMaterial()
             "reset must invalidate program/template/material versions");
 }
 
+void testFloat3Storage()
+{
+    AssetManager assets;
+    const auto build = [&](uint32_t size, uint32_t next, uint32_t blockSize) {
+        auto vs = shaderInfo(ShaderStage::Vertex);
+        auto ps = shaderInfo(ShaderStage::Fragment);
+        for (auto* shader : {&vs, &ps})
+        {
+            auto& block = shader->interface.parameterBlocks.front();
+            block.byteSize = blockSize;
+            block.members = {{"tint", ShaderValueType::Float3, 0, size},
+                             {"factor", ShaderValueType::Float, next, 4}};
+        }
+        MaterialTemplateAsset::CreateInfo info;
+        info.program = program(assets, vs, ps);
+        return assets.createMaterialTemplate(info);
+    };
+    for (uint32_t size : {12u, 16u})
+    {
+        MaterialAsset::CreateInfo info;
+        info.materialTemplate = build(size, size, 32);
+        info.parameters = {{"tint", math::Vec3{1, 2, 3}}, {"factor", 4.0f}};
+        const auto& bytes = assets.material(assets.createMaterial(info)).parameterData();
+        float packed[8]{};
+        require(bytes.size() == sizeof(packed), "lost reflected block size");
+        std::memcpy(packed, bytes.data(), sizeof(packed));
+        require(packed[0] == 1 && packed[1] == 2 && packed[2] == 3 && packed[size / 4] == 4 &&
+                    (size == 12 || packed[3] == 0), "float3 payload or padding overwritten");
+    }
+    rejects([&] { build(16, 12, 32); }, "Template.InvalidParameterLayout");
+    rejects([&] { build(14, 16, 32); }, "Template.InvalidParameterLayout");
+    rejects([&] { build(16, 16, 12); }, "Template.InvalidParameterLayout");
+}
+
 void testTextureMapping()
 {
     AssetManager assets;
@@ -293,6 +336,7 @@ int main()
         testMergeAndSignatures();
         testConflicts();
         testGeneratedMaterial();
+        testFloat3Storage();
         testTextureMapping();
         std::cout << "Shader program and generated material tests passed\n";
         return 0;

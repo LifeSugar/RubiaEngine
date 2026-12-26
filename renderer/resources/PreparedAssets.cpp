@@ -79,10 +79,11 @@ PreparedShader::PreparedShader(const rhi::Device& device,
         throw std::invalid_argument("invalid shader source");
     }
 
+    const auto& artifact = source_->artifact();
     shader_ = device.createShader({
         shaderStage(source_->stage()),
-        source_->entryPoint(),
-        source_->artifact()});
+        artifact.nativeEntryPoint.empty() ? source_->entryPoint() : artifact.nativeEntryPoint,
+        artifact});
 }
 
 PreparedShaderProgram::PreparedShaderProgram(

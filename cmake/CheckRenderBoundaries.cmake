@@ -24,7 +24,7 @@ function(rubia_assert_source_includes label forbidden)
         if(NOT EXISTS "${source}")
             message(FATAL_ERROR "Render boundary: missing ${label} source ${source}")
         endif()
-        file(STRINGS "${source}" includes REGEX "^[ \t]*#[ \t]*include[ \t]*[<\"]")
+        file(STRINGS "${source}" includes REGEX "^[ \t]*#[ \t]*(include|import)[ \t]*[<\"]")
         foreach(line IN LISTS includes)
             if(line MATCHES "[<\"](${forbidden})")
                 message(FATAL_ERROR "Render boundary: ${label}: ${source}: ${line}")
@@ -41,15 +41,18 @@ function(rubia_scan_render_boundaries)
         file(GLOB_RECURSE sources "${RUBIA_BOUNDARY_ROOT}/renderer/${directory}/*.hpp" "${RUBIA_BOUNDARY_ROOT}/renderer/${directory}/*.cpp")
         list(APPEND renderer_sources ${sources})
     endforeach()
-    set(native_headers "(vulkan/|GLFW/|imgui|backends/imgui|vk_mem_alloc)")
+    set(apple_headers "(Metal/|QuartzCore/|Foundation/|AppKit/|Cocoa/|MetalKit/|metal/)")
+    set(native_headers "(${apple_headers}|vulkan/|GLFW/|imgui|backends/imgui|vk_mem_alloc)")
     rubia_assert_source_includes(Engine "${native_headers}|rhi/|core/|pipeline/|resources/|passes/" ${engine_sources})
     rubia_assert_source_includes(Rhi "${native_headers}|glm/|asset/|render/|scene/|math/|core/|pipeline/|resources/|passes/" ${rhi_headers})
     rubia_assert_source_includes(Renderer "${native_headers}" ${renderer_sources})
-    rubia_assert_source_includes(RhiVulkan "GLFW/|imgui|backends/imgui|glm/|asset/|render/|scene/|math/|core/|pipeline/|resources/|passes/" ${RUBIA_BOUNDARY_NATIVE_SOURCES})
+    rubia_assert_source_includes(RhiVulkan "${apple_headers}|GLFW/|imgui|backends/imgui|glm/|asset/|render/|scene/|math/|core/|pipeline/|resources/|passes/" ${RUBIA_BOUNDARY_NATIVE_SOURCES})
+    file(GLOB_RECURSE metal_sources "${RUBIA_BOUNDARY_ROOT}/rhi/metal/*.hpp" "${RUBIA_BOUNDARY_ROOT}/rhi/metal/*.cpp" "${RUBIA_BOUNDARY_ROOT}/rhi/metal/*.mm")
+    rubia_assert_source_includes(RhiMetal "vulkan/|vk_mem_alloc|GLFW/|imgui|backends/imgui|asset/|render/|scene/|math/|core/|pipeline/|resources/|passes/" ${metal_sources})
     # EditorCore deliberately depends on ImGui core; only its native backends
     # and the application host are forbidden here.
     rubia_assert_source_includes(EditorCore "vulkan/|GLFW/|imgui_impl_|backends/imgui|vk_mem_alloc|App\\.hpp|ImGuiLayer\\.hpp" ${RUBIA_BOUNDARY_EDITOR_SOURCES})
-    rubia_assert_source_includes(PlatformWindow "vulkan/|GLFW/" "${RUBIA_BOUNDARY_ROOT}/platform/glfw/Window.hpp")
+    rubia_assert_source_includes(PlatformWindow "${apple_headers}|vulkan/|GLFW/" "${RUBIA_BOUNDARY_ROOT}/platform/glfw/Window.hpp")
     file(GLOB_RECURSE app_sources "${RUBIA_BOUNDARY_ROOT}/apps/*.hpp" "${RUBIA_BOUNDARY_ROOT}/apps/*.cpp")
     rubia_assert_source_includes(Application "tests/|[^\"]*Tests\\.hpp" ${app_sources})
     set(application_runtime_sources
@@ -59,14 +62,14 @@ function(rubia_scan_render_boundaries)
         "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppResize.cpp"
         "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppContentLoading.cpp"
         "${RUBIA_BOUNDARY_ROOT}/apps/editor/AppTextureReimport.cpp")
-    rubia_assert_source_includes(AppRuntime "vulkan/|GLFW/|imgui_impl_|imgui/Vulkan|backend/Vulkan" ${application_runtime_sources})
+    rubia_assert_source_includes(AppRuntime "${apple_headers}|backend/Metal|imgui/Metal|vulkan/|GLFW/|imgui_impl_|imgui/Vulkan|backend/Vulkan" ${application_runtime_sources})
     foreach(source IN LISTS application_runtime_sources)
         file(READ "${source}" source_text)
-        if(source_text MATCHES "Vk[A-Z][A-Za-z0-9_]*|rhi::vulkan::|VulkanApplicationBackend")
-            message(FATAL_ERROR "Render boundary: native Vulkan type leaked into application runtime: ${source}")
+        if(source_text MATCHES "Vk[A-Z][A-Za-z0-9_]*|rhi::vulkan::|VulkanApplicationBackend|MTL::|CA::Metal|rhi::metal::|MetalApplicationBackend")
+            message(FATAL_ERROR "Render boundary: native graphics type leaked into application runtime: ${source}")
         endif()
     endforeach()
-    rubia_assert_source_includes(GuiIntegration "vulkan/|GLFW/|imgui_impl_|backends/imgui|imgui/Vulkan|imgui/Glfw"
+    rubia_assert_source_includes(GuiIntegration "${apple_headers}|imgui/Metal|vulkan/|GLFW/|imgui_impl_|backends/imgui|imgui/Vulkan|imgui/Glfw"
         "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/GuiBackend.hpp"
         "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/ApplicationGuiRenderBridge.hpp"
         "${RUBIA_BOUNDARY_ROOT}/integrations/imgui/ApplicationGuiRenderBridge.cpp"

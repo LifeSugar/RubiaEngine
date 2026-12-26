@@ -92,6 +92,17 @@ void testKeysAndLifetime()
     foreignFormat->value.artifact.target={ShaderBackend::Metal,"metallib_2_3"};
     foreignFormat->value.artifact.format=ShaderFormat::MetalSource;changed.shaders={foreignFormat};
     require(render::PipelineKey::from(changed)!=render::PipelineKey::from(base),"shader target/format missing from PSO key");
+    auto& artifact = foreignFormat->value.artifact;
+    artifact.bindingMap.resources = {{0, 3, ShaderSlotKind::Buffer, 1}};
+    const auto mapped = render::PipelineKey::from(changed);
+    artifact.bindingMap.resources[0].index = 2;
+    require(render::PipelineKey::from(changed) != mapped, "native buffer slot missing from PSO key");
+    const auto relocated = render::PipelineKey::from(changed);
+    artifact.bindingMap.pushConstantBuffer = 0;
+    require(render::PipelineKey::from(changed) != relocated, "push buffer missing from PSO key");
+    const auto pushed = render::PipelineKey::from(changed);
+    artifact.nativeEntryPoint = "main_0";
+    require(render::PipelineKey::from(changed) != pushed, "native entry point missing from PSO key");
     changed=base;auto foreign=std::make_shared<Shader>();foreign->owner=2;changed.shaders={foreign};
     bool rejected=false;try{(void)library.getOrCreate(changed);}catch(const std::invalid_argument&){rejected=true;}
     require(rejected,"cache hit bypassed device ownership validation");

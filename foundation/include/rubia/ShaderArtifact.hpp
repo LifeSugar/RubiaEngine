@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <stdexcept>
 #include <vector>
@@ -22,6 +23,24 @@ struct ShaderTarget
     friend bool operator!=(const ShaderTarget& a, const ShaderTarget& b) { return !(a == b); }
 };
 
+// Each artifact describes one stage. Slots in different namespaces (or stages)
+// may share an index. Push constants occupy a buffer slot but have no set.
+enum class ShaderSlotKind { Buffer, Texture, Sampler };
+
+struct ShaderBinding
+{
+    uint32_t set;
+    uint32_t binding;
+    ShaderSlotKind kind;
+    uint32_t index;
+};
+
+struct ShaderBindingMap
+{
+    std::vector<ShaderBinding> resources;
+    std::optional<uint32_t> pushConstantBuffer;
+};
+
 // A target-specific compiled artifact. Text and binary outputs share the same
 // ownership model; native validation/translation belongs to the consuming backend.
 struct ShaderArtifact
@@ -29,6 +48,9 @@ struct ShaderArtifact
     ShaderTarget target;
     ShaderFormat format = ShaderFormat::SpirV;
     std::vector<uint8_t> bytes;
+    // Empty for targets using the original entry point and logical bindings.
+    std::string nativeEntryPoint;
+    ShaderBindingMap bindingMap;
 
     static ShaderArtifact copy(ShaderTarget target, ShaderFormat format,
                                const void* data, size_t size)
