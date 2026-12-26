@@ -2,10 +2,11 @@
 
 - `unit/`：资产、着色器编译、渲染调度、资源准备和 GUI 接口检查。
 - `integration/`：应用生命周期、后端接口、编辑器工作流及展厅回归。
+- `qt/` 覆盖 [Qt 6 编辑器](../apps/editor/qt/README.md) 的离屏交互、材质编辑、纹理重导入回滚、场景文件和原生 Vulkan 视口像素检查。
 - `vulkan/`：Vulkan 上传、管线、绘制列表和呈现检查。
 - `shaders/`：Vulkan 管线测试专用 GLSL fixture，不属于正式应用的 Slang 资源路径。
 
-正式程序 `VulkanApp` 仅提供编辑器、Runtime 和交互展厅入口。集成测试由
+默认编辑器为 `RubiaEditor`。常规构建中的 `VulkanApp` 也默认进入 Qt，`--imgui` 保留旧入口。集成测试由
 `RubiaIntegrationTests` 执行，不被正式应用链接。交互展厅与展厅测试共享
 `apps/editor/gallery/GalleryContent` 的材质和场景构建，GPU 读回、断言和报告留在测试中。
 

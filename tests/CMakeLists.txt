@@ -32,7 +32,7 @@ if(RUBIA_BUILD_METAL)
     set_tests_properties(metal-dependency-test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endif()
 
-if(RUBIA_ENABLE_GPU_TESTS AND NOT RUBIA_BUILD_APPS)
+if(RUBIA_ENABLE_GPU_TESTS AND NOT RUBIA_BUILD_APPS AND NOT (RUBIA_BUILD_QT_EDITOR AND RUBIA_BUILD_VULKAN))
     message(FATAL_ERROR "GPU smoke tests require a Vulkan application")
 endif()
 

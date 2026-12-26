@@ -1,5 +1,7 @@
 # 编辑器启动与内容加载
 
+本文说明 `VulkanApp --imgui` 的加载流程。默认编辑器的构建、操作和视口生命周期见 [Qt 6 编辑器](../qt/README.md)。
+
 启动以 GUI 可以独立运行作为边界。`App::initVulkan()` 只创建
 `VulkanContext` 和基础呈现资源，不读取模型或 shader，不上传场景资源。
 相机设置也独立于 Vulkan 初始化。
@@ -129,11 +131,10 @@ EditorApp 保证 App 的清理先于 EditorLayer 日志捕获器的销毁。
 
 ## 使用与验证
 
-`VulkanApp.exe` 无参数启动时显示终端数字菜单：`1` 编辑器、`2` Runtime、
-`3` 资源准备展示，`4`–`9` 为已有测试入口；回车默认选择编辑器，`0` 退出。
-`--editor` / `--runtime` 可跳过菜单直接启动，两者保持空场景，不自动加载 DemoContent。
-`--help` 显示完整选项及对应命令行参数。
-`--editor --empty` 保留为兼容别名，与 `--editor` 行为一致；渲染测试仍显式加载 Demo。
+同时构建两个前端时，`VulkanApp.exe` 无参数、`--editor` 和 `--editor --empty` 都会启动 Qt 6。
+使用 `--imgui` 进入此文描述的旧编辑器，`--runtime` 启动空场景运行时，
+`--preparation-gallery` 打开资源准备展示。
+如果配置了 `-DRUBIA_BUILD_QT_EDITOR=OFF`，旧入口保留终端菜单，`--editor` 启动 ImGui。
 
 ```powershell
 cmake --preset debug-vs -DRUBIA_ENABLE_GPU_TESTS=ON

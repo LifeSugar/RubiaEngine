@@ -20,7 +20,7 @@ target_include_directories(rubia_editor_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_definitions(rubia_editor_core PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(rubia_editor_core PUBLIC Rubia::Engine Rubia::Importers rubia_project_options)
 
-if(NOT RUBIA_BUILD_APPS)
+if(NOT RUBIA_BUILD_APPS AND NOT RUBIA_BUILD_QT_EDITOR)
     return()
 endif()
 
@@ -30,6 +30,13 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 file(READ "${PROJECT_SOURCE_DIR}/Assets/branding/rubia-icon-64.png" RUBIA_ICON_HEX HEX)
 string(REGEX REPLACE "(..)" "0x\\1," RUBIA_ICON_BYTES "${RUBIA_ICON_HEX}")
 configure_file(EditorIconData.hpp.in generated/EditorIconData.hpp @ONLY)
+
+if(RUBIA_BUILD_QT_EDITOR)
+    add_subdirectory(qt)
+endif()
+if(NOT RUBIA_BUILD_APPS)
+    return()
+endif()
 
 # Legacy front end, including the ImGui context and its injected backends.
 add_library(rubia_editor_gui STATIC
@@ -122,6 +129,10 @@ target_link_libraries(rubia_preparation_gallery PUBLIC Rubia::AppRuntime)
 target_compile_definitions(rubia_preparation_gallery PRIVATE PROJECT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 add_executable(VulkanApp main.cpp)
+if(TARGET RubiaEditor)
+    add_dependencies(VulkanApp RubiaEditor)
+    target_compile_definitions(VulkanApp PRIVATE RUBIA_QT_EDITOR_PATH="$<TARGET_FILE:RubiaEditor>")
+endif()
 target_link_libraries(VulkanApp PRIVATE Rubia::AppRuntime Rubia::PreparationGallery)
 if(WIN32)
     enable_language(RC)

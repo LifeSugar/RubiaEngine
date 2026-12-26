@@ -19,6 +19,7 @@
 #include <unistd.h>
 #ifdef __APPLE__
 #include <crt_externs.h>
+#include <mach-o/dyld.h>
 #else
 extern char **environ;
 #endif
@@ -34,6 +35,25 @@ extern char **environ;
 #endif
 
 namespace rubia::importer::shader::detail {
+#ifdef __APPLE__
+static std::string macCompilerPath() {
+  // A deployed editor carries the matching Slang CLI inside its signed
+  // bundle. Standalone tools and tests use the SDK selected at configure time.
+  uint32_t length = 0;
+  _NSGetExecutablePath(nullptr, &length);
+  std::vector<char> executable(length);
+  if (_NSGetExecutablePath(executable.data(), &length) == 0) {
+    const auto dir = std::filesystem::canonical(executable.data()).parent_path();
+    if (dir.filename() == "MacOS" && dir.parent_path().filename() == "Contents") {
+      const auto helper = dir.parent_path() / "Helpers" / "slangc";
+      if (std::filesystem::is_regular_file(helper))
+        return helper.string();
+    }
+  }
+  return slangCompilerExecutable;
+}
+#endif
+
 asset::ShaderAsset::CreateInfo
 compileExternalShader(const std::filesystem::path &source,
                       asset::ShaderStage stage, const std::string &entryPoint,
@@ -66,7 +86,11 @@ compileExternalShader(const std::filesystem::path &source,
       std::filesystem::u8path(slangCompilerExecutable).wstring();
   const auto processId = GetCurrentProcessId();
 #else
+#ifdef __APPLE__
+  const auto compiler = macCompilerPath();
+#else
   const std::string compiler = slangCompilerExecutable;
+#endif
   const auto processId = getpid();
 #endif
   static std::atomic<uint64_t> sequence{0};
