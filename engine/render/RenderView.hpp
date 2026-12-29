@@ -1,10 +1,10 @@
 #pragma once
 
+#include "math/Mat4.hpp"
+#include "math/Vec3.hpp"
 #include "render/CullingSettings.hpp"
 #include "render/RenderLayer.hpp"
 #include "render/RenderData.hpp"
-
-#include <glm/glm.hpp>
 
 #include <cstdint>
 
@@ -45,10 +45,10 @@ struct RenderView
     uint64_t gpuDataRevision = 0;
 
     /// CPU-side view data used by culling and future depth sorting.
-    glm::mat4 viewMatrix{1.0f};
-    glm::mat4 projectionMatrix{1.0f};
-    glm::mat4 viewProjectionMatrix{1.0f};
-    glm::vec3 worldPosition{0.0f};
+    math::Mat4 viewMatrix{1.0f};
+    math::Mat4 projectionMatrix{1.0f};
+    math::Mat4 viewProjectionMatrix{1.0f};
+    math::Vec3 worldPosition{0.0f};
 
     /// Compact snapshot uploaded to the camera uniform buffer.
     CameraGpuData gpuData{};

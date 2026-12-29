@@ -7,6 +7,7 @@ namespace rubia::editor
 
 void EditorSelection::select(InspectorTarget target)
 {
+    ++revision_;
     target_ = std::move(target);
     history_.clear();
 }
@@ -17,6 +18,7 @@ void EditorSelection::navigateTo(InspectorTarget target)
     {
         history_.push_back(target_);
     }
+    ++revision_;
     target_ = std::move(target);
 }
 
@@ -31,12 +33,14 @@ void EditorSelection::navigateBack()
     {
         return;
     }
+    ++revision_;
     target_ = std::move(history_.back());
     history_.pop_back();
 }
 
 void EditorSelection::clear() noexcept
 {
+    ++revision_;
     target_ = std::monostate{};
     history_.clear();
 }

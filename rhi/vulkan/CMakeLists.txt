@@ -1,0 +1,85 @@
+# Primitive GPU implementation. It must build without Engine, Renderer, a window
+# toolkit, or GUI libraries. Native headers are intentionally exposed only here.
+add_library(rubia_rhi_vulkan STATIC
+    VulkanPresentation.cpp
+    VulkanPresentation.hpp
+    VulkanResourceDevice.cpp
+    VulkanResourceDevice.hpp
+    VulkanPipelineDevice.cpp
+    VulkanPipelineDevice.hpp
+    PipelineNativeDescription.cpp
+    PipelineNativeDescription.hpp
+    PipelineConversions.hpp
+    VulkanCommandEncoder.hpp
+    VulkanPass.hpp
+    VulkanCommandEncoder.cpp
+    VulkanPass.cpp
+    VulkanRenderEncoder.cpp
+    VulkanRenderEncoder.hpp
+    Buffer.cpp
+    Buffer.hpp
+    CommandPool.cpp
+    CommandPool.hpp
+    DescriptorPool.cpp
+    DescriptorPool.hpp
+    DescriptorSetLayout.cpp
+    DescriptorSetLayout.hpp
+    VulkanContext.cpp
+    VulkanContext.hpp
+    Device.cpp
+    Device.hpp
+    Fence.cpp
+    Fence.hpp
+    Framebuffer.cpp
+    Framebuffer.hpp
+    FrameContext.cpp
+    FrameContext.hpp
+    GraphicsPipeline.cpp
+    GraphicsPipeline.hpp
+    GraphicsPipelineState.hpp
+    PipelineKeyData.hpp
+    GraphicsPipelineKey.cpp
+    GraphicsPipelineKey.hpp
+    GraphicsPipelineCache.cpp
+    GraphicsPipelineCache.hpp
+    Image.cpp
+    Image.hpp
+    ImageView.cpp
+    ImageView.hpp
+    RenderPass.cpp
+    RenderPass.hpp
+    RenderTarget.cpp
+    RenderTarget.hpp
+    Sampler.cpp
+    Sampler.hpp
+    Semaphore.cpp
+    Semaphore.hpp
+    Swapchain.cpp
+    Swapchain.hpp
+    SwapchainResources.cpp
+    SwapchainResources.hpp
+    SpirvCode.hpp
+    UploadValidation.cpp
+    UploadValidation.hpp
+    UploadContext.cpp
+    UploadContext.hpp
+    VulkanUploadTypes.hpp
+    VulkanUploadService.hpp
+    VulkanUploadService.cpp
+    VulkanMemoryConfig.hpp
+    VmaImplementation.cpp
+)
+add_library(Rubia::RhiVulkan ALIAS rubia_rhi_vulkan)
+target_include_directories(rubia_rhi_vulkan PUBLIC
+    "${PROJECT_SOURCE_DIR}/rhi"
+    "${PROJECT_SOURCE_DIR}/rhi/vulkan"
+)
+target_compile_definitions(rubia_rhi_vulkan PUBLIC
+    VK_RENDERER_USE_VMA=$<BOOL:${VK_RENDERER_USE_VMA}>
+)
+target_link_libraries(rubia_rhi_vulkan PUBLIC
+    Rubia::Rhi
+    Vulkan::Vulkan
+    VulkanMemoryAllocator
+    rubia_project_options
+)

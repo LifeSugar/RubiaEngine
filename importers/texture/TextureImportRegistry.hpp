@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <optional>
 #include <unordered_map>
 
 namespace rubia::importer::texture
@@ -22,6 +23,8 @@ struct TextureImportRecord
     uint64_t revision = 0;
     bool reimporting = false;
     std::string lastError;
+    /// For embedded images the source is a container, indexed by its local image table.
+    std::optional<std::size_t> embeddedImage;
 };
 
 struct TextureReimportRequest

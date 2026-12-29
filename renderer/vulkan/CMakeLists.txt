@@ -1,85 +1,19 @@
-add_library(rubia_rhi_vulkan STATIC
-    Buffer.cpp
-    Buffer.hpp
-    CommandPool.cpp
-    CommandPool.hpp
+# Vulkan application/Renderer integration above RHI.
+add_library(rubia_renderer_vulkan STATIC
+    VulkanFrameTargets.cpp
+    VulkanFrameTargets.hpp
+    PipelineDescriptionAdapter.cpp
+    PipelineDescriptionAdapter.hpp
     DefaultPipelineFactory.cpp
     DefaultPipelineFactory.hpp
-    DescriptorPool.cpp
-    DescriptorPool.hpp
-    DescriptorSetLayout.cpp
-    DescriptorSetLayout.hpp
-    Device.cpp
-    Device.hpp
-    Fence.cpp
-    Fence.hpp
-    Framebuffer.cpp
-    Framebuffer.hpp
-    FrameContext.cpp
-    FrameContext.hpp
-    FrameDataResources.cpp
-    FrameDataResources.hpp
-    GpuMaterial.cpp
-    GpuMaterial.hpp
-    GpuTexture.cpp
-    GpuTexture.hpp
-    GraphicsPipeline.cpp
-    GraphicsPipeline.hpp
-    Image.cpp
-    Image.hpp
-    ImageView.cpp
-    ImageView.hpp
-    Mesh.cpp
-    Mesh.hpp
-    PerFrameBuffer.cpp
-    PerFrameBuffer.hpp
-    RenderAssetCache.cpp
-    RenderAssetCache.hpp
-    RenderPass.cpp
-    RenderPass.hpp
-    RenderTarget.cpp
-    RenderTarget.hpp
-    Sampler.cpp
-    Sampler.hpp
-    Semaphore.cpp
-    Semaphore.hpp
-    Swapchain.cpp
-    Swapchain.hpp
-    SwapchainResources.cpp
-    SwapchainResources.hpp
-    TextureVkFormat.cpp
-    TextureVkFormat.hpp
-    UploadContext.cpp
-    UploadContext.hpp
-    VmaImplementation.cpp
-    VulkanApplicationGuiRenderBridge.cpp
-    VulkanApplicationGuiRenderBridge.hpp
-    VulkanContext.cpp
-    VulkanContext.hpp
-    VulkanDrawList.hpp
-    VulkanDrawListCompiler.cpp
-    VulkanDrawListCompiler.hpp
-    VulkanMemoryConfig.hpp
+    VulkanViewportCapture.cpp
+    VulkanGuiCommandContext.hpp
     VulkanRenderer.cpp
     VulkanRenderer.hpp
-    Window.cpp
-    Window.hpp
 )
-add_library(Rubia::RhiVulkan ALIAS rubia_rhi_vulkan)
-
-target_include_directories(rubia_rhi_vulkan PUBLIC
-    "${PROJECT_SOURCE_DIR}/renderer"
-)
-target_compile_definitions(rubia_rhi_vulkan PUBLIC
-    VK_RENDERER_USE_VMA=$<BOOL:${VK_RENDERER_USE_VMA}>
-)
-target_link_libraries(rubia_rhi_vulkan
+add_library(Rubia::RendererVulkan ALIAS rubia_renderer_vulkan)
+target_link_libraries(rubia_renderer_vulkan
     PUBLIC
-        Rubia::Engine
-        Vulkan::Vulkan
-        VulkanMemoryAllocator
-        glfw
-        rubia_project_options
-    PRIVATE
-        imgui
+        Rubia::Renderer
+        Rubia::RhiVulkan
 )

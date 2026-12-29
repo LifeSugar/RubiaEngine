@@ -2,8 +2,10 @@
 
 #include "asset/AssetFwd.hpp"
 #include "asset/MaterialState.hpp"
-
-#include <glm/glm.hpp>
+#include "math/Mat4.hpp"
+#include "math/Vec2.hpp"
+#include "math/Vec3.hpp"
+#include "math/Vec4.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,10 +18,10 @@ namespace rubia::asset
 
 using MaterialValue = std::variant<
     float,
-    glm::vec2,
-    glm::vec3,
-    glm::vec4,
-    glm::mat4,
+    math::Vec2,
+    math::Vec3,
+    math::Vec4,
+    math::Mat4,
     int32_t,
     uint32_t,
     bool>;

@@ -1,8 +1,7 @@
 #pragma once
+#include "math/Mat4.hpp"
+#include "math/Vec3.hpp"
 #include "render/RenderView.hpp"
-
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
 
 #include <cstdint>
 
@@ -30,11 +29,11 @@ public:
     void setConfig(const Config &config);
     const Config &getConfig() const;
 
-    void setPosition(const glm::vec3 &position);
-    const glm::vec3 &getPosition() const;
+    void setPosition(const math::Vec3 &position);
+    const math::Vec3 &getPosition() const;
 
-    void setRotation(const glm::vec3 &rotation);
-    const glm::vec3 &getRotation() const;
+    void setRotation(const math::Vec3 &rotation);
+    const math::Vec3 &getRotation() const;
 
     /// Selects the scene layers visible from this camera.
     void setCullingMask(LayerMask cullingMask) noexcept;
@@ -42,9 +41,11 @@ public:
     void setCullingFlags(CullingFlags cullingFlags) noexcept;
     [[nodiscard]] CullingFlags getCullingFlags() const noexcept;
 
-    const glm::mat4 &getViewMatrix() const;
-    const glm::mat4 &getProjectionMatrix() const;
-    const glm::mat4 &getViewProjectionMatrix() const;
+    const math::Mat4 &getViewMatrix() const;
+    /// Logical Y-up, zero-to-one depth projection; backend correction is
+    /// applied only when Renderer uploads camera data to the GPU.
+    const math::Mat4 &getProjectionMatrix() const;
+    const math::Mat4 &getViewProjectionMatrix() const;
     [[nodiscard]] CameraGpuData getGpuData() const;
     /// Creates a consistent immutable snapshot for one render flow.
     [[nodiscard]] RenderView makeRenderView() const;
@@ -59,22 +60,22 @@ public:
 
     void setAspect(float aspect);
 
-    glm::vec3 getForwardVector() const;
-    glm::vec3 getRightVector() const;
-    glm::vec3 getUpVector() const;
+    math::Vec3 getForwardVector() const;
+    math::Vec3 getRightVector() const;
+    math::Vec3 getUpVector() const;
 
     void Update();
 
 private:
-    glm::vec3 m_position;
-    glm::vec3 m_rotation;
+    math::Vec3 m_position;
+    math::Vec3 m_rotation;
     Config m_config;
     LayerMask m_cullingMask = LayerMask::all();
     CullingFlags m_cullingFlags = CullingFlags::All;
 
-    mutable glm::mat4 m_viewMatrix;
-    mutable glm::mat4 m_projectionMatrix;
-    mutable glm::mat4 m_viewProjectionMatrix;
+    mutable math::Mat4 m_viewMatrix;
+    mutable math::Mat4 m_projectionMatrix;
+    mutable math::Mat4 m_viewProjectionMatrix;
 
     mutable bool m_isViewDirty = true;
     mutable bool m_isProjectionDirty = true;

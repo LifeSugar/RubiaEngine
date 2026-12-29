@@ -1,22 +1,16 @@
 #pragma once
 
+#include "resources/PreparedAssets.hpp"
 #include "vulkan/GraphicsPipeline.hpp"
-
-namespace rubia::asset
-{
-class ShaderAsset;
-}
 
 namespace rubia::rhi::vulkan
 {
 
 [[nodiscard]] GraphicsPipeline::CreateInfo makeDefaultScenePipeline(
-    const asset::ShaderAsset& vertexShader,
-    const asset::ShaderAsset& fragmentShader,
-    VkDescriptorSetLayout materialDescriptorSetLayout);
+    std::shared_ptr<const render::PreparedShaderProgram> program,
+    rhi::BindingLayoutRef materialDescriptorSetLayout);
 
 [[nodiscard]] GraphicsPipeline::CreateInfo makeDefaultPresentPipeline(
-    const asset::ShaderAsset& vertexShader,
-    const asset::ShaderAsset& fragmentShader);
+    std::shared_ptr<const render::PreparedShaderProgram> program);
 
 } // namespace rubia::rhi::vulkan

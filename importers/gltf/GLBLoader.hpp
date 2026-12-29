@@ -1,9 +1,9 @@
 #pragma once
 
 #include "gltf/GLBTypes.hpp"
+#include "math/Math.hpp"
 #include <string>
 #include <memory>
-#include <glm/glm.hpp>
 
 // ============================================================================
 // GLBLoader —— 将 glTF 2.0 / GLB 文件解析为 GLBModel
@@ -44,9 +44,9 @@ private:
     void extractSkins(const void* aiScenePtr);
 
     // 工具方法
-    static glm::mat4 convertMatrix(const void* aiMatrix4x4Ptr);
-    static glm::vec3 convertVec3(const void* aiVector3DPtr);
-    static glm::vec4 convertVec4(const void* aiColor4DPtr);
+    static math::Mat4 convertMatrix(const void* aiMatrix4x4Ptr);
+    static math::Vec3 convertVec3(const void* aiVector3DPtr);
+    static math::Vec4 convertVec4(const void* aiColor4DPtr);
     int              findOrAddTexture(const std::string& uri);
 
     // ── 状态 ────────────────────────────────────────────────────────────────

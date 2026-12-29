@@ -1,5 +1,5 @@
 #include "render/Camera.hpp"
-#include <glm/gtc/matrix_transform.hpp>
+#include "math/Quat.hpp"
 
 #include <limits>
 
@@ -37,7 +37,7 @@ const Camera::Config &Camera::getConfig() const
     return this -> m_config;
 }
 
-void Camera::setPosition(const glm::vec3 &position)
+void Camera::setPosition(const math::Vec3 &position)
 {
     if (m_position != position)
     {
@@ -47,12 +47,12 @@ void Camera::setPosition(const glm::vec3 &position)
     }
 }
 
-const glm::vec3 &Camera::getPosition() const
+const math::Vec3 &Camera::getPosition() const
 {
     return m_position;
 }
 
-void Camera::setRotation(const glm::vec3 &rotation)
+void Camera::setRotation(const math::Vec3 &rotation)
 {
     if (m_rotation != rotation)
     {
@@ -62,7 +62,7 @@ void Camera::setRotation(const glm::vec3 &rotation)
     }
 }
 
-const glm::vec3 &Camera::getRotation() const
+const math::Vec3 &Camera::getRotation() const
 {
     return m_rotation;
 }
@@ -89,7 +89,7 @@ CullingFlags Camera::getCullingFlags() const noexcept
     return m_cullingFlags;
 }
 
-const glm::mat4 &Camera::getViewMatrix() const
+const math::Mat4 &Camera::getViewMatrix() const
 {
     if (m_isViewDirty)
     {
@@ -98,7 +98,7 @@ const glm::mat4 &Camera::getViewMatrix() const
     return m_viewMatrix;
 }
 
-const glm::mat4 &Camera::getProjectionMatrix() const
+const math::Mat4 &Camera::getProjectionMatrix() const
 {
     if (m_isProjectionDirty)
     {
@@ -107,7 +107,7 @@ const glm::mat4 &Camera::getProjectionMatrix() const
     return m_projectionMatrix;
 }
 
-const glm::mat4 &Camera::getViewProjectionMatrix() const
+const math::Mat4 &Camera::getViewProjectionMatrix() const
 {
     if (m_isViewDirty)
     {
@@ -125,7 +125,7 @@ CameraGpuData Camera::getGpuData() const
 {
     CameraGpuData data{};
     data.viewProjection = getViewProjectionMatrix();
-    data.worldPosition = glm::vec4(m_position, 1.0f);
+    data.worldPosition = math::Vec4(m_position, 1.0f);
     return data;
 }
 
@@ -139,7 +139,7 @@ RenderView Camera::makeRenderView() const
     view.viewProjectionMatrix = getViewProjectionMatrix();
     view.worldPosition = m_position;
     view.gpuData.viewProjection = view.viewProjectionMatrix;
-    view.gpuData.worldPosition = glm::vec4(m_position, 1.0f);
+    view.gpuData.worldPosition = math::Vec4(m_position, 1.0f);
     view.cullingMask = m_cullingMask;
     view.cullingFlags = m_cullingFlags;
     return view;
@@ -155,28 +155,28 @@ void Camera::setAspect(float aspect)
     }
 }
 
-glm::vec3 Camera::getForwardVector() const
+math::Vec3 Camera::getForwardVector() const
 {
-    glm::vec3 eulerRad = glm::radians(m_rotation);
-    glm::quat q = glm::quat(eulerRad);
-    glm::vec3 forward = q * glm::vec3(0.0f, 0.0f, -1.0f);
-    return glm::normalize(forward);
+    const math::Vec3 eulerRad = math::radians(m_rotation);
+    const math::Quat q = math::Quat::fromEuler(eulerRad);
+    const math::Vec3 forward = q * math::Vec3(0.0f, 0.0f, -1.0f);
+    return math::normalize(forward);
 }
 
-glm::vec3 Camera::getRightVector() const
+math::Vec3 Camera::getRightVector() const
 {
-    glm::vec3 eulerRad = glm::radians(m_rotation);
-    glm::quat q = glm::quat(eulerRad);
-    glm::vec3 right = q * glm::vec3(1.0f, 0.0f, 0.0f);
-    return glm::normalize(right);
+    const math::Vec3 eulerRad = math::radians(m_rotation);
+    const math::Quat q = math::Quat::fromEuler(eulerRad);
+    const math::Vec3 right = q * math::Vec3(1.0f, 0.0f, 0.0f);
+    return math::normalize(right);
 }
 
-glm::vec3 Camera::getUpVector() const
+math::Vec3 Camera::getUpVector() const
 {
-    glm::vec3 eulerRad = glm::radians(m_rotation);
-    glm::quat q = glm::quat(eulerRad);
-    glm::vec3 up = q * glm::vec3(0.0f, 1.0f, 0.0f);
-    return glm::normalize(up);
+    const math::Vec3 eulerRad = math::radians(m_rotation);
+    const math::Quat q = math::Quat::fromEuler(eulerRad);
+    const math::Vec3 up = q * math::Vec3(0.0f, 1.0f, 0.0f);
+    return math::normalize(up);
 }
 
 void Camera::Update()
@@ -208,22 +208,20 @@ void Camera::markGpuDataChanged()
 
 void Camera::recalculateViewMatrix() const
 {
-    glm::vec3 forward = getForwardVector();
-    glm::vec3 up = getUpVector();
-    m_viewMatrix = glm::lookAt(m_position, m_position + forward, up);
+    const math::Vec3 forward = getForwardVector();
+    const math::Vec3 up = getUpVector();
+    m_viewMatrix = math::lookAt(m_position, m_position + forward, up);
     m_isViewDirty = false;
 }
 
 void Camera::recalculateProjectionMatrix() const
 {
-    m_projectionMatrix = glm::perspective(
-        glm::radians(m_config.fov),
+    m_projectionMatrix = math::perspective(
+        math::radians(m_config.fov),
         m_config.aspectRatio,
         m_config.nearPlane,
         m_config.farPlane
     );
-    // Vulkan NDC: Y axis points down (flip vs OpenGL)
-    m_projectionMatrix[1][1] *= -1.0f;
     m_isProjectionDirty = false;
 }
 

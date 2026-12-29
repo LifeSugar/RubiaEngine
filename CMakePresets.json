@@ -43,6 +43,16 @@
       }
     },
     {
+      "name": "qt-debug",
+      "displayName": "Rubia Editor (Qt 6)",
+      "inherits": "debug",
+      "cacheVariables": {
+        "RUBIA_BUILD_APPS": "OFF",
+        "RUBIA_BUILD_METAL": "OFF",
+        "RUBIA_BUILD_QT_EDITOR": "ON"
+      }
+    },
+    {
       "name": "debug-vs",
       "displayName": "Debug (VS/Windows)",
       "inherits": "base-vs",
@@ -60,6 +70,10 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "qt-debug",
+      "configurePreset": "qt-debug"
+    },
     {
       "name": "debug",
       "displayName": "Build Debug",

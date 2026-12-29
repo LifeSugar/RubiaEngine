@@ -1,8 +1,8 @@
 #pragma once
 
 #include "math/Aabb.hpp"
-
-#include <glm/glm.hpp>
+#include "math/Mat4.hpp"
+#include "math/Vec3.hpp"
 
 #include <array>
 #include <cstddef>
@@ -13,11 +13,11 @@ namespace rubia::math
 /// Normalized plane whose non-negative half-space is inside the frustum.
 struct Plane final
 {
-    glm::vec3 normal{0.0f};
+    Vec3 normal{0.0f};
     float distance = 0.0f;
 };
 
-/// Six clipping planes extracted from a Vulkan zero-to-one view projection.
+/// Six clipping planes extracted from a logical zero-to-one view projection.
 class Frustum final
 {
 public:
@@ -25,7 +25,7 @@ public:
 
     /// Extracts normalized Left/Right/Bottom/Top/Near/Far planes.
     [[nodiscard]] static Frustum fromViewProjection(
-        const glm::mat4& viewProjection);
+        const Mat4& viewProjection);
 
     /// Tests a world AABB using center and projected-radius plane tests.
     [[nodiscard]] bool intersects(const Aabb& bounds) const noexcept;

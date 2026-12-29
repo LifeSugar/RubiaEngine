@@ -17,7 +17,7 @@ bool rangeFits(uint32_t first, uint32_t count, std::size_t capacity)
     return first <= capacity && count <= capacity - first;
 }
 
-bool finitePosition(const glm::vec3& position)
+bool finitePosition(const math::Vec3& position)
 {
     return std::isfinite(position.x) &&
         std::isfinite(position.y) &&
@@ -31,8 +31,8 @@ math::Aabb calculateLocalBounds(const std::vector<Vertex>& vertices)
     bounds.maximum = vertices.front().position;
     for (const Vertex& vertex : vertices)
     {
-        bounds.minimum = glm::min(bounds.minimum, vertex.position);
-        bounds.maximum = glm::max(bounds.maximum, vertex.position);
+        bounds.minimum = math::min(bounds.minimum, vertex.position);
+        bounds.maximum = math::max(bounds.maximum, vertex.position);
     }
     return bounds;
 }

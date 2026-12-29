@@ -8,6 +8,31 @@
 namespace rubia::asset
 {
 
+[[nodiscard]] const char* textureFormatName(TextureFormat format) noexcept
+{
+    switch (format)
+    {
+    case TextureFormat::Undefined:    return "Undefined";
+    case TextureFormat::R8UNorm:      return "R8 UNorm";
+    case TextureFormat::RG8UNorm:     return "RG8 UNorm";
+    case TextureFormat::RGBA8UNorm:   return "RGBA8 UNorm";
+    case TextureFormat::RGBA16Float:  return "RGBA16F";
+    case TextureFormat::RGBA32Float:  return "RGBA32F";
+    case TextureFormat::BC1RGBUNorm:  return "BC1 RGB";
+    case TextureFormat::BC1RGBAUNorm: return "BC1 RGBA";
+    case TextureFormat::BC2UNorm:     return "BC2";
+    case TextureFormat::BC3UNorm:     return "BC3 RGBA";
+    case TextureFormat::BC4UNorm:     return "BC4 R";
+    case TextureFormat::BC4SNorm:     return "BC4 R SNorm";
+    case TextureFormat::BC5UNorm:     return "BC5 RG";
+    case TextureFormat::BC5SNorm:     return "BC5 RG SNorm";
+    case TextureFormat::BC6HUFloat:   return "BC6H UF";
+    case TextureFormat::BC6HSFloat:   return "BC6H SF";
+    case TextureFormat::BC7UNorm:     return "BC7 RGBA";
+    }
+    return "Unknown";
+}
+
 TextureFormatInfo textureFormatInfo(TextureFormat format) noexcept
 {
     switch (format)

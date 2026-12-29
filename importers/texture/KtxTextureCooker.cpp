@@ -197,8 +197,13 @@ KtxTextureCooker::Result KtxTextureCooker::cookToFile(
     const Request& request) const
 {
     validateRequest(request);
-    asset::TextureAsset::CreateInfo decoded =
-        StbImageDecoder{}.decodeFile(request.inputPath);
+    return cookDecodedToFile(request, StbImageDecoder{}.decodeFile(request.inputPath));
+}
+
+KtxTextureCooker::Result KtxTextureCooker::cookDecodedToFile(
+    const Request& request, asset::TextureAsset::CreateInfo decoded) const
+{
+    validateRequest(request);
     std::vector<Ktx2ImageLevel> mipLevels =
         buildMipChain(std::move(decoded), request);
     Ktx2ContainerWriteInfo writeInfo{};

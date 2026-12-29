@@ -54,8 +54,10 @@ public:
 
     [[nodiscard]] const InspectorTarget& target() const noexcept;
     [[nodiscard]] bool empty() const noexcept;
+    [[nodiscard]] uint64_t revision() const noexcept { return revision_; }
 
 private:
+    uint64_t revision_ = 0;
     InspectorTarget target_;
     std::vector<InspectorTarget> history_;
 };

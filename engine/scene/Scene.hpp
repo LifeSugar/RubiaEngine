@@ -1,10 +1,9 @@
 #pragma once
 
 #include "asset/AssetFwd.hpp"
+#include "math/Mat4.hpp"
 #include "render/CullingSettings.hpp"
 #include "render/RenderLayer.hpp"
-
-#include <glm/glm.hpp>
 
 #include <cstdint>
 #include <limits>
@@ -20,7 +19,7 @@ inline constexpr uint32_t kInvalidSceneNodeIndex =
 struct SceneNode
 {
     std::string name;
-    glm::mat4 localTransform{1.0f};
+    math::Mat4 localTransform{1.0f};
     uint32_t parent = kInvalidSceneNodeIndex;
     asset::ModelAssetHandle model;
     /// Visibility layers applied to every renderable expanded from this instance.
@@ -28,6 +27,8 @@ struct SceneNode
     /// Controls whether renderables from this instance use bounds culling.
     render::BoundsCullingMode boundsCullingMode =
         render::BoundsCullingMode::Normal;
+    /// Optional instance-wide material; the shared ModelAsset stays unchanged.
+    asset::MaterialAssetHandle materialOverride;
 };
 
 /// Runtime hierarchy that instances model assets without owning their data.
@@ -45,7 +46,9 @@ public:
 
     void create(CreateInfo createInfo);
     void reset() noexcept;
-    void setLocalTransform(uint32_t nodeIndex, const glm::mat4& transform);
+    [[nodiscard]] uint32_t addNode(SceneNode node);
+    void setMaterialOverride(uint32_t nodeIndex, asset::MaterialAssetHandle material);
+    void setLocalTransform(uint32_t nodeIndex, const math::Mat4& transform);
     void setLayerMask(uint32_t nodeIndex, render::LayerMask layerMask);
     void setBoundsCullingMode(
         uint32_t nodeIndex,

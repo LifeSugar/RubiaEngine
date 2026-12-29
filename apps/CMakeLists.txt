@@ -1,1 +1,15 @@
+if(RUBIA_BUILD_QT_EDITOR OR RUBIA_BUILD_APPS)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${PROJECT_SOURCE_DIR}/Assets/branding/rubia-icon-64.png")
+    file(READ "${PROJECT_SOURCE_DIR}/Assets/branding/rubia-icon-64.png" RUBIA_ICON_HEX HEX)
+    string(REGEX REPLACE "(..)" "0x\\1," RUBIA_ICON_BYTES "${RUBIA_ICON_HEX}")
+    configure_file(AppIcon.hpp.in generated/AppIcon.hpp @ONLY)
+endif()
+if(RUBIA_BUILD_QT_EDITOR)
+    configure_file(editor/EditorBuildInfo.hpp.in generated/EditorBuildInfo.hpp @ONLY)
+endif()
+
 add_subdirectory(editor)
+if(RUBIA_BUILD_APPS)
+    add_subdirectory(runtime)
+endif()

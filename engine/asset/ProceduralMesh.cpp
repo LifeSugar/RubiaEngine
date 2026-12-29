@@ -6,10 +6,10 @@ namespace
 {
 
 Vertex makeVertex(
-    glm::vec3 position,
-    glm::vec3 normal,
-    glm::vec4 color,
-    glm::vec2 texCoord)
+    math::Vec3 position,
+    math::Vec3 normal,
+    math::Vec4 color,
+    math::Vec2 texCoord)
 {
     Vertex vertex{};
     vertex.position = position;
@@ -28,7 +28,7 @@ MeshAsset::CreateInfo makeCubeMeshCreateInfo()
 
     constexpr float n = -1.0f;
     constexpr float p = 1.0f;
-    const glm::vec4 white(1.0f);
+    const math::Vec4 white(1.0f);
 
     createInfo.vertices = {
         makeVertex({n, n, p}, {0, 0, 1}, white, {0, 0}),

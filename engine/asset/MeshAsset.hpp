@@ -2,8 +2,9 @@
 
 #include "asset/AssetFwd.hpp"
 #include "math/Aabb.hpp"
-
-#include <glm/glm.hpp>
+#include "math/Vec2.hpp"
+#include "math/Vec3.hpp"
+#include "math/Vec4.hpp"
 
 #include <array>
 #include <cstdint>
@@ -16,13 +17,13 @@ namespace rubia::asset
 /// Canonical vertex layout used by renderer-ready mesh assets.
 struct Vertex
 {
-    glm::vec3 position = glm::vec3(0.0f);
-    glm::vec3 normal = glm::vec3(0.0f);
-    glm::vec2 texCoord = glm::vec2(0.0f);
+    math::Vec3 position = math::Vec3(0.0f);
+    math::Vec3 normal = math::Vec3(0.0f);
+    math::Vec2 texCoord = math::Vec2(0.0f);
     /// xyz is the tangent direction; w is the bitangent handedness.
-    glm::vec4 tangent = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-    glm::vec2 texCoord2 = glm::vec2(0.0f);
-    glm::vec4 color = glm::vec4(1.0f);
+    math::Vec4 tangent = math::Vec4(1.0f, 0.0f, 0.0f, 1.0f);
+    math::Vec2 texCoord2 = math::Vec2(0.0f);
+    math::Vec4 color = math::Vec4(1.0f);
     std::array<int32_t, 4> boneIds = { -1, -1, -1, -1 };
     std::array<float, 4> boneWeights = { 0.0f, 0.0f, 0.0f, 0.0f };
 };
