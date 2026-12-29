@@ -8,10 +8,10 @@ namespace rubia::rhi::vulkan
 {
 VulkanRenderer::ViewportCapture VulkanRenderer::captureEditorViewport(uint32_t frameIndex)
 {
-    if (!sceneReady() || outputMode_ != OutputMode::Editor || frameIndex >= editorViewportTargets_.size())
+    if (!sceneReady() || outputMode() != OutputMode::Editor || frameIndex >= frameCount())
         throw std::invalid_argument("Viewport capture requires a rendered editor frame slot");
     waitIdle();
-    const auto& target = editorViewportTargets_.at(frameIndex);
+    const auto& target = targets_.viewport(frameIndex);
     const auto& device = context_->device();
     ViewportCapture result{target.extent().width, target.extent().height, {}};
     result.rgba.resize(static_cast<size_t>(result.width) * result.height * 4);
@@ -57,7 +57,7 @@ VulkanRenderer::ViewportCapture VulkanRenderer::captureEditorViewport(uint32_t f
     check(vkQueueSubmit(device.graphicsQueue(), 1, &submit, fence.get()));
     fence.wait();
     std::memcpy(result.rgba.data(), host.map(), result.rgba.size());
-    if (editorViewportFormat_ == VK_FORMAT_B8G8R8A8_UNORM)
+    if (targets_.viewportFormat() == VK_FORMAT_B8G8R8A8_UNORM)
         for (size_t i = 0; i < result.rgba.size(); i += 4) std::swap(result.rgba[i], result.rgba[i+2]);
     return result;
 }

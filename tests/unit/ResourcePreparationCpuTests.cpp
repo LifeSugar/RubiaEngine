@@ -1,3 +1,4 @@
+#include "core/Renderer.hpp"
 #include "resources/ResourcePreparationService.hpp"
 #include "resources/ResourcePreparationSession.hpp"
 #include "resources/RenderAssetStore.hpp"
@@ -371,11 +372,70 @@ void testImmutableMaterialTextureBindings()
     require(failed && original.descriptorSet() == originalSet,
             "failed descriptor creation changed the published material");
 }
+// Exercise the shared renderer without a native device, window or swapchain.
+struct SuspendedSurface final : rhi::PresentationSurface, rhi::FrameExecutor, rhi::PipelineDevice
+{
+    rhi::DeviceId deviceId() const noexcept override { return 1; }
+    void validateGraphicsPipeline(const rhi::GraphicsPipelineDesc &) const override {}
+    rhi::PipelineRef createGraphicsPipeline(const rhi::GraphicsPipelineDesc &) const override
+    { throw std::logic_error("unexpected pipeline"); }
+    void configure(const rhi::PresentationConfig &) override {}
+    rhi::OutputDescription output() const noexcept override { return {}; }
+    rhi::AcquireResult acquire(uint32_t) override { return {status, nullptr}; }
+    uint32_t slotCount() const noexcept override { return 2; }
+    void prepareSlot(uint32_t slot) override { require(slot == 0, "skipped frame rotated slots"); }
+    rhi::CommandEncoder &beginCommands(rhi::AcquiredFrame &) override
+    { throw std::logic_error("unexpected recording"); }
+    void endCommands(rhi::AcquiredFrame &) override {}
+    void submit(rhi::AcquiredFrame &) override { throw std::logic_error("unexpected submit"); }
+    rhi::PresentationStatus present(rhi::AcquiredFrame &) override
+    { throw std::logic_error("unexpected presentation"); }
+    void resetCommandsAfterIdle() override {}
+    rhi::PresentationStatus status = rhi::PresentationStatus::Unavailable;
+};
+
+struct TestRenderer final : render::Renderer
+{
+    TestRenderer(TestDevice &device, ControlledUploads &uploads, SuspendedSurface &surface)
+    {
+        initializeRenderer(device, surface, uploads, surface, surface, OutputMode::Runtime, {});
+    }
+    ~TestRenderer() override { shutdownRenderer(); }
+    void waitIdle() const override {}
+    bool presentationFailed() const noexcept override { return false; }
+    bool hasSceneResources() const noexcept override { return false; }
+    void releaseSceneResources() noexcept override { resetSceneBindings(); }
+    void createPreparedSceneResources(std::shared_ptr<const render::PreparedMaterialTemplate>,
+        std::shared_ptr<const render::PreparedShaderProgram>, uint32_t) override
+    { throw std::logic_error("unexpected scene"); }
+    void recordPasses(rhi::AcquiredFrame &, rhi::CommandEncoder &, uint32_t, render::FramePasses &,
+        const render::PreparedDrawList *, const render::GuiOverlay *) override
+    { throw std::logic_error("unexpected passes"); }
+};
+
+void testSuspendedRenderer()
+{
+    TestDevice device;
+    ControlledUploads uploads;
+    SuspendedSurface surface;
+    TestRenderer renderer(device, uploads, surface);
+    auto owner = std::make_shared<int>(1);
+    renderer.retireExternalResource(owner);
+    require(renderer.renderGui(nullptr) == render::RenderResult::Skipped, "suspended frame submitted");
+    surface.status = rhi::PresentationStatus::NeedsReconfigure;
+    require(renderer.renderGui(nullptr) == render::RenderResult::NeedsResize, "lost resize request");
+    require(renderer.currentFrameIndex() == 0 && owner.use_count() == 2, "skipped frame committed");
+    require(renderer.canPrepareResources(), "skipped frame blocked preparation");
+    renderer.advanceResourcePreparation();
+    renderer.drainRetiredResources();
+    require(owner.use_count() == 1, "idle drain retained ownership");
+}
 } // namespace
 int main()
 {
     try
     {
+        testSuspendedRenderer();
         testCancellationAndTransferFailure();
         testImmutableMaterialTextureBindings();
         testSessionOwnershipAndSharedWork();

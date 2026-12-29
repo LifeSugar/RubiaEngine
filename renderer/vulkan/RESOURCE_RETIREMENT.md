@@ -14,7 +14,8 @@ CPU 帧槽数量独立于交换链 image count；图像索引、binary semaphore
 GUI 色彩行为。零尺寸配置暂停 acquire；非零配置恢复。HDR 协商不在当前范围。
 
 `render::executePresentationFrame()` 负责通用帧顺序，`FrameScheduler` 独立记录提交完成与资源退休。
-`VulkanRenderer` 提供场景录制回调，不再直接 acquire、操作 fence/semaphore 或提交队列。
+`render::Renderer` 持有调度器，编译绘制列表并在成功提交后轮换帧槽。
+`VulkanRenderer::recordPasses()` 在录制期间提供原生目标和 GUI 命令上下文。
 
 ## 所有权与提交
 

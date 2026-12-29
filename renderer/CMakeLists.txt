@@ -1,4 +1,6 @@
 add_library(rubia_renderer STATIC
+    core/Renderer.cpp
+    core/Renderer.hpp
     passes/FramePipeline.cpp
     passes/OutputBindings.cpp
     core/PresentationFrame.cpp

@@ -38,7 +38,7 @@ App 首帧之后启动 CPU 加载
 - [VulkanScenePreparation.cpp](renderer/vulkan/VulkanScenePreparation.cpp)
 - [AppContentLoading.cpp](apps/runtime/AppContentLoading.cpp)
 - [RenderAssetCache.hpp](renderer/vulkan/RenderAssetCache.hpp)
-- [UploadContext.hpp](renderer/vulkan/UploadContext.hpp)
+- [UploadContext.hpp](rhi/vulkan/UploadContext.hpp)
 - [TextureReimportQueue.cpp](apps/editor/content/TextureReimportQueue.cpp)
 
 这次迁移解决了“由谁执行”，尚未消除 Demo 加载流程带来的限制：

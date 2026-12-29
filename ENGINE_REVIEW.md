@@ -164,7 +164,7 @@ Material descriptor 变化 → bind set 1
 
 ### 一帧的 GPU 顺序
 
-在 [VulkanRenderer.cpp](renderer/vulkan/VulkanRenderer.cpp) 只定位 `renderFrame()` 与 `recordCommandBuffer()`：
+从 [Renderer::renderFrame()](renderer/core/Renderer.cpp) 跟到 [executePresentationFrame()](renderer/core/PresentationFrame.cpp)，再看 [VulkanRenderer::recordPasses()](renderer/vulkan/VulkanRenderer.cpp) 如何提供原生目标。
 
 ```text
 编译绘制列表
@@ -268,7 +268,7 @@ Model 先由 CPU 的 `collectModelMeshes()` 展开去重，后端准备具体 Me
 
 Preparation 知道资产版本、依赖和发布语义；UploadService 接收 Buffer/Image 操作，按预算组织上传批次，管理 staging、命令与在途目标的生命周期。一个 preparation 可以没有上传，也可以依赖多个资源的准备。
 
-读 [VulkanUploadService.cpp](renderer/vulkan/VulkanUploadService.cpp) 的 `tryEnqueue()`、`tick()`、`finishBatch()`；再扫 [TextureUploadBuilder.hpp](renderer/vulkan/TextureUploadBuilder.hpp) 和 [UploadContext.hpp](renderer/vulkan/UploadContext.hpp)。
+读 [VulkanUploadService.cpp](rhi/vulkan/VulkanUploadService.cpp) 的 `tryEnqueue()`、`tick()`、`finishBatch()`；再扫 [TextureUploadBuilder.hpp](renderer/vulkan/TextureUploadBuilder.hpp) 和 [UploadContext.hpp](rhi/vulkan/UploadContext.hpp)。
 
 Staging 让 CPU 源内容进入可供传输的内存，再复制到目标。请求取消不等于 GPU 执行过的命令可以撤销；已经提交的批次仍需等 fence，才能回收 staging 和目标引用。
 
@@ -293,7 +293,7 @@ CPU cache 已切换新资源时，GPU 可能还在执行引用旧资源的上一
 
 如果 acquire 提前返回或提交前出错，pendingRetired_ 必须继续保留，不能绑定到一次没有成功发生的提交。关闭、resize、整体 cache reset 也要遵守 GPU 完成与销毁顺序。
 
-读 [RetiredResources.hpp](renderer/vulkan/RetiredResources.hpp)，回到 `VulkanRenderer::renderFrame()` 对照顺序。[资源退休说明](renderer/vulkan/RESOURCE_RETIREMENT.md) 的所有权与提交章节适合辅助理解；其中“文件重导入仍同步等待”的旧段落已落后于当前实现，应以 AppTextureReimport 与准备发布事务代码为准。
+读 [RetirementBatch.hpp](renderer/resources/RetirementBatch.hpp)，回到 `Renderer::renderFrame()` 对照顺序。[资源退休说明](renderer/vulkan/RESOURCE_RETIREMENT.md) 的所有权与提交章节适合辅助理解；其中“文件重导入仍同步等待”的旧段落已落后于当前实现，应以 AppTextureReimport 与准备发布事务代码为准。
 
 ### 纹理重导入的完整事务
 
@@ -426,7 +426,7 @@ cd build/debug/bin
 | Shader 反射怎样变成材质字段 | [资产说明](engine/asset/README.md) 与 MaterialTemplateBuilder |
 | 准备请求的状态与所有权 | [ResourcePreparation.hpp](engine/render/ResourcePreparation.hpp) |
 | 一个场景如何变成可绘制项 | [RenderFrameBuilder.cpp](engine/render/RenderFrameBuilder.cpp) |
-| Pipeline 的真正匹配条件 | [GraphicsPipelineKey.cpp](renderer/vulkan/GraphicsPipelineKey.cpp) |
+| Pipeline 的真正匹配条件 | [GraphicsPipelineKey.cpp](rhi/vulkan/GraphicsPipelineKey.cpp) |
 | 怎样证明准备、取消、更新没有破坏行为 | [AssetPreparationTests.cpp](tests/vulkan/AssetPreparationTests.cpp)、[PipelinePreparationTests.cpp](tests/vulkan/PipelinePreparationTests.cpp) |
 | 纹理上传细节怎样验证 | [VulkanUploadTests.cpp](tests/vulkan/VulkanUploadTests.cpp) |
 | 展厅的材质矩阵与测试意图 | [展厅说明](Assets/preparation_gallery/README.md) 与 [PreparationGallery.cpp](tests/integration/PreparationGalleryTests.cpp) |
